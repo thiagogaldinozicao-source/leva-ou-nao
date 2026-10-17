@@ -120,9 +120,8 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.alt input:focus-visi
   --gl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='m'%3E%3Crect width='24' height='24' fill='%23fff'/%3E%3Cpath d='M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4' stroke='%23000' stroke-width='2.8' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='12' cy='12' r='12' mask='url(%23m)'/%3E%3C/svg%3E")}
 .res{margin-top:var(--s3);scroll-margin-top:var(--s2)}
 .card{--pad:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-xl);padding:var(--pad);margin-bottom:var(--s3);box-shadow:var(--sh);overflow:hidden}
-.stamp,.winner>.crown{display:flex;align-items:center;justify-content:center;gap:10px;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) var(--s4);padding:18px 14px 14px;
-  background:var(--v-solid);color:var(--preto);font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:clamp(1.7rem,8.4vw,2.5rem);line-height:.95;letter-spacing:.04em;text-align:left;
-  box-shadow:inset 0 0 0 .2em var(--v-solid),inset 0 0 0 calc(.2em + 2px) color-mix(in srgb,var(--preto) 30%,var(--v-solid))}
+.stamp,.winner>.crown{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) var(--s4);padding:15px 54px 12px 18px;
+  background:var(--v-solid);color:var(--preto);font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:clamp(1.45rem,6.4vw,2rem);line-height:.95;letter-spacing:.04em;text-align:left}
 .stamp::before{content:"";flex:none;width:.95em;height:.95em;margin-top:-.08em;background:var(--preto);-webkit-mask:var(--gl) center/contain no-repeat;mask:var(--gl) center/contain no-repeat}
 .pname{font-weight:700;font-size:1.2rem;line-height:1.2;margin:2px 0 4px}
 .summary{margin:0 0 var(--s3);color:var(--ink2);font-size:1rem;line-height:1.35}
@@ -184,31 +183,71 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .found .x{flex:none;margin-left:auto;display:grid;place-items:center;min-width:var(--alvo);min-height:var(--alvo);background:none;border:0;border-radius:var(--r-sm);color:var(--muted);font-size:1.4rem;cursor:pointer;padding:0}
 .found .x ~ .x{margin-left:0}
 .found.miss{border-color:var(--stop)}
-/* leitor: sempre escuro (é câmera), nos 2 temas */
-#scanner{position:fixed;inset:0;z-index:50;background:var(--preto);display:flex;flex-direction:column;color-scheme:dark}
+/* leitor: sempre escuro (é câmera), nos 2 temas. Visor no jeito do Open Food Facts: 4 cantos brancos arredondados,
+   mira redonda no meio (respira enquanto procura, pisca ouro quando lê), lanterna e ✕ redondos de vidro. */
+#scanner{position:fixed;inset:0;z-index:50;background:var(--preto);display:flex;flex-direction:column;color-scheme:dark;overflow:hidden}
 #scanner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#scanner .box{position:absolute;left:10%;right:10%;top:38%;height:22%;border:3px solid var(--gold);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
-#scanner .bar{position:absolute;left:0;right:0;bottom:0;padding:36px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;align-items:center;background:linear-gradient(to top,rgba(0,0,0,.85) 60%,rgba(0,0,0,0))}
-#scanner .bar p{margin:0;color:var(--branco);text-align:center;max-width:420px}
-#scanner .acoes{display:flex;gap:10px;width:100%;max-width:420px;justify-content:center}
-#scanner .bar button{flex:1;min-height:var(--alvo);padding:15px;border-radius:var(--r-md);border:1px solid rgba(255,255,255,.5);background:var(--preto);color:var(--branco);font:inherit;font-weight:700}
-#scanTorch{flex:none !important;width:var(--alvo);padding:0 !important;font-size:1.3rem}
-#scanTorch[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:var(--preto)}
-/* leu um produto: a câmera encolhe pro topo e fica ligada; o veredito aparece embaixo e o próximo código já lê direto */
-:root{--cam:clamp(200px,38vh,360px)}
-#scanner.meio{inset:0 0 auto 0;height:var(--cam);overflow:hidden;border-bottom:1px solid rgba(255,255,255,.18)}
-#scanner.meio .box{top:30%;height:38%;left:14%;right:14%;border-width:2px}
-#scanner.meio .bar{flex-direction:row;align-items:center;gap:8px;padding:28px 12px 10px}
-#scanner.meio .bar p{flex:1;text-align:left;font-size:.85rem;line-height:1.25}
-#scanner.meio .acoes{width:auto;max-width:none}
-#scanner.meio .bar button{flex:none;min-height:40px;width:40px;padding:0;border-radius:50%;font-size:1.1rem}
-#scanner.meio #scanClose span{display:none}
-#scanner.meio #scanClose::before{content:"✕"}
-body.meio main{padding-top:calc(var(--cam) + var(--s2))}
-body.meio .res{scroll-margin-top:calc(var(--cam) + var(--s2))}
-body.meio .sobre-btn{top:calc(var(--cam) + var(--s3) - 4px)}
-body.meio #result > .again{display:none}   /* câmera já tá ligada ali em cima: é só apontar pro próximo */
-.prodimg{float:right;width:60px;height:60px;object-fit:contain;background:var(--branco);border-radius:var(--r-md);box-shadow:0 0 0 1px var(--line);margin:0 0 6px 10px}
+#scanner .box{position:absolute;inset:max(16px,env(safe-area-inset-top,0px)) 16px 16px;pointer-events:none}
+#scanner .box i{position:absolute;width:42px;height:42px;border:3.5px solid var(--branco);opacity:.95}
+#scanner .box i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:22px}
+#scanner .box i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:22px}
+#scanner .box i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:22px}
+#scanner .box i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:22px}
+#scanner .mira{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;border-radius:50%;
+  border:3px solid var(--branco);background:rgba(0,0,0,.35);color:var(--branco);transition:background .2s,border-color .2s,transform .2s var(--ease)}
+#scanner .mira svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#scanner.leu .mira{background:var(--ouro);border-color:var(--ouro);color:var(--preto);transform:scale(1.12)}
+@media (prefers-reduced-motion:no-preference){ @keyframes respira{50%{transform:scale(.93);opacity:.8}} #scanner:not(.leu) .mira{animation:respira 2.4s ease-in-out infinite} }
+#scanner .bar{position:absolute;left:28px;right:28px;bottom:26px;display:flex;align-items:center;gap:8px}
+#scanner .bar p{flex:1;margin:0;min-width:0}
+#scanMsg:not(:empty){display:inline-block;padding:5px 11px;border-radius:var(--r-full);background:rgba(0,0,0,.55);color:var(--branco);font-size:.82rem;line-height:1.25;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#scanner .acoes{display:flex;gap:8px}
+#scanner .bar button{flex:none;display:grid;place-items:center;width:var(--alvo);height:var(--alvo);padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:var(--branco);font:inherit;font-size:1.15rem;cursor:pointer;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+#scanClose span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#scanClose::before{content:"✕"}
+#scanTorch[aria-pressed="true"]{background:var(--gold) !important;color:var(--preto) !important}
+/* câmera no topo, app embaixo: borda de baixo arredondada; o conteúdo rola por baixo dela */
+:root{--cam:clamp(200px,38vh,360px);--navh:64px}
+#scanner.meio{inset:0 0 auto 0;height:var(--cam);border-radius:0 0 var(--r-xl) var(--r-xl);box-shadow:0 10px 30px -12px rgba(0,0,0,.6)}
+body.meio main{padding-top:calc(var(--cam) + var(--s3))}
+body.meio :is(.res,.hist){scroll-margin-top:calc(var(--cam) + var(--s3))}
+/* barra de baixo (Escanear · Comparar · Listas · Sobre): ícone + nome, o ativo numa pílula */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:2px;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
+  background:color-mix(in srgb,var(--card) 88%,transparent);background:var(--card);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@supports (color:color-mix(in srgb,red,blue)){ .nav{background:color-mix(in srgb,var(--card) 86%,transparent)} }
+.nav button{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:4px 0 2px;border:0;background:none;color:var(--muted);font:inherit;font-size:.74rem;font-weight:600;letter-spacing:.01em;cursor:pointer}
+.nav .ic{display:grid;place-items:center;width:58px;height:30px;border-radius:var(--r-full);transition:background .2s var(--ease),color .2s}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nav [aria-pressed="true"]{color:var(--ink)}
+.nav [aria-pressed="true"] .ic{background:var(--gold);color:var(--preto)}
+main{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom,0px) + var(--s4))}
+/* com a câmera no topo, a tela vira um cartão só por vez (igual ao Open Food Facts): busca → carregando → produto */
+.pick-t{display:none}
+body.meio header,body.meio [data-pick] .scanbtn,body.meio.um .go{display:none}
+body.meio [data-pick]{background:var(--card);border:1px solid var(--line);border-radius:var(--r-xl);padding:var(--s4);box-shadow:var(--sh)}
+body.meio .pick-t{display:block;margin:0 0 var(--s3);text-align:center;color:var(--ink2);font-size:1rem;line-height:1.3}
+body.meio .pick-t b{color:var(--ink)}
+body.meio [data-pick] .alt{margin:0;padding:4px;gap:4px;border-radius:var(--r-full);background:var(--campo);box-shadow:inset 0 0 0 1px var(--edge)}
+body.meio [data-pick] .alt input{border:0;border-radius:var(--r-full);background:transparent;padding-left:14px}
+body.meio [data-pick] .alt button,body.meio [data-pick] .alt label{border:0;border-radius:var(--r-full);min-width:var(--alvo)}
+body.meio [data-pick] .alt button{background:var(--gold);color:var(--preto)}
+body.meio main:has(#result:not(.hidden)) :is(.slot,.perfis,.status:empty){display:none}
+/* "Analisar outro" vira o ✕ do cartão (a câmera já tá ligada ali em cima) */
+body.meio .res{position:relative}
+body.meio #result > .again{position:absolute;z-index:1;top:5px;right:9px;width:var(--alvo);height:var(--alvo);min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--preto);font-size:0}
+body.meio #result > .again::before{content:"✕";display:grid;place-items:center;width:30px;height:30px;margin:auto;border-radius:50%;border:2px solid currentColor;font-size:.95rem;font-weight:800}
+body.meio #result > .again ~ .summary{padding-right:var(--alvo)}
+/* carregando: faixa com bolinha pulsando + o código de barras desenhado */
+.found.loading{display:block;padding:0;overflow:hidden}
+.found .faixa{display:flex;align-items:center;gap:10px;padding:12px var(--s4);background:var(--card2);font-weight:700}
+.found .faixa::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--gold)}
+@media (prefers-reduced-motion:no-preference){ @keyframes pisca{50%{opacity:.25}} .found .faixa::before{animation:pisca 1s ease-in-out infinite} }
+.found .faixa .x{margin-left:auto;margin-right:-10px;min-height:36px}
+.found .ean{display:block;margin:var(--s4) var(--s4) 6px;padding:10px 14px 6px;border-radius:var(--r-md);background:var(--branco)}
+.found .ean svg{display:block;width:100%;max-width:300px;height:auto;margin:0 auto}
+.found .busc{margin:0 var(--s4) var(--s4);color:var(--muted);font-size:.9rem;text-align:center}
+.prodimg{float:right;width:72px;height:72px;object-fit:contain;background:var(--branco);border-radius:var(--r-md);box-shadow:0 0 0 1px var(--line);margin:0 0 6px 10px}
 .src{font-size:.8rem;color:var(--muted);margin-top:10px}
 .src a{color:var(--gold-l)}
 .cat{margin-right:.3em} .info li{padding-left:0} .info small{display:block;color:var(--muted);font-size:.8rem}
@@ -229,12 +268,9 @@ body.meio #result > .again{display:none}   /* câmera já tá ligada ali em cima
 .hidden{display:none!important}
 /* resultado chega subindo 10px (só transform: opacidade no meio da animação derrubaria a medida de contraste) */
 @keyframes sobe{from{transform:translateY(10px)}}
-@media (prefers-reduced-motion:no-preference){.res .card{animation:sobe .28s var(--ease)}}
+@media (prefers-reduced-motion:no-preference){.res .card,.found{animation:sobe .28s var(--ease)} html{scroll-behavior:smooth}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}button:active:not(:disabled){transform:none}}
 /* ---------- sobre ---------- */
-.sobre-btn{position:absolute;top:calc(var(--s3) - 4px);right:calc(var(--s4) - 10px);display:flex;align-items:center;justify-content:center;min-width:var(--alvo);min-height:var(--alvo);padding:0;border:0;border-radius:var(--r-full);background:none;color:var(--muted);cursor:pointer}
-.sobre-btn svg{width:24px;height:24px}
-.sobre-btn:hover{color:var(--gold-t)}
 dialog.sobre{width:min(calc(100% - 2 * var(--s4)),480px);max-height:calc(100vh - 2 * var(--s4));max-height:calc(100dvh - 2 * var(--s4));padding:0;border:1px solid var(--edge);border-radius:var(--r-xl);background:var(--card);color:var(--ink);overflow:auto}
 dialog.sobre::backdrop{background:rgba(0,0,0,.7)}
 /* sem <dialog> (iOS < 15.4) o navegador não esconde o fechado nem sobrepõe o aberto: as 2 regras fazem isso */
@@ -259,24 +295,19 @@ dialog.sobre:not([open]){display:none}
 </head>
 <body>
 <main>
-  <button type="button" class="sobre-btn" id="sobreBtn" aria-label="Sobre o app" aria-haspopup="dialog" title="Sobre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button>
   <header>
     <h1>Leva ou não?</h1>
     <p>Escaneia e vê na hora se vale levar.</p>
   </header>
 
-  <div class="tabs" role="group" aria-label="Quantos produtos">
-    <button id="tabOne" aria-pressed="true">Analisar 1</button>
-    <button id="tabTwo" aria-pressed="false">Comparar 2</button>
-  </div>
-
   <section class="slot" id="slotA">
     <h2 id="slotATitle">Produto</h2>
     <div data-found="A"></div>
     <div data-pick="A">
+      <p class="pick-t"><b>Aponta</b> a câmera pro código ou <b>digita</b> o número</p>
       <button class="scanbtn" data-scan="A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13.5 8v8M17 8v8"/></svg>Escanear código de barras</button>
       <div class="alt">
-        <input data-code="A" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="digita o número" aria-label="Número do código de barras">
+        <input data-code="A" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Número do código" aria-label="Número do código de barras">
         <button data-ok="A">OK</button>
         <label title="Foto do código de barras"><span aria-hidden="true">📷</span><input type="file" accept="image/*" capture="environment" data-photo="A" aria-label="Foto do código de barras"></label>
       </div>
@@ -323,12 +354,20 @@ dialog.sobre:not([open]){display:none}
     <button class="clear" id="clearHist">Limpar lista</button>
   </section>
 
-  <p class="fine">Nada é salvo além do nome e veredito no histórico. Dados do Open Food Facts, Open Beauty Facts, Open Pet Food Facts e Open Products Facts (bases abertas e colaborativas, licença ODbL) e da CMED/Anvisa (preços de remédio). Não substitui pediatra ou nutricionista.</p>
+  <p class="fine">Nada é salvo além do nome e veredito no histórico. Dados do Open Food Facts, Open Beauty Facts, Open Pet Food Facts e Open Products Facts (bases abertas e colaborativas, licença ODbL). Não substitui pediatra ou nutricionista.</p>
 </main>
+
+<nav class="nav" aria-label="Menu">
+  <button id="tabOne" aria-pressed="true"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13.5 8v8M17 8v8"/></svg></span>Escanear</button>
+  <button id="tabTwo" aria-pressed="false"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg></span>Comparar</button>
+  <button id="listasBtn"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span>Listas</button>
+  <button id="sobreBtn" aria-haspopup="dialog"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6"/></svg></span>Sobre</button>
+</nav>
 
 <div id="scanner" class="hidden" role="dialog" aria-label="Leitor de código de barras">
   <video id="cam" playsinline muted autoplay></video>
-  <div class="box" aria-hidden="true"></div>
+  <div class="box" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <span class="mira" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8v8M10.5 8v8M13.5 8v8M16 8v8"/></svg></span>
   <div class="bar"><p id="scanMsg">Aponte pro código de barras</p><div class="acoes"><button id="scanTorch" class="hidden" aria-label="Lanterna" aria-pressed="false">🔦</button><button id="scanClose"><span>Cancelar</span></button></div></div>
 </div>
 <dialog id="sobre" class="sobre" aria-labelledby="sobreTit">
@@ -344,7 +383,7 @@ dialog.sobre:not([open]){display:none}
     </fieldset>
     <p>Ajuda a comparar rótulos: olha ingredientes, açúcar adicionado, adoçante, corante, conservante e NOVA, e mostra o motivo de cada ponto. <a href="criterios.html">Ver os critérios</a></p>
     <p><strong>Não substitui nutricionista, médico ou pediatra.</strong> Alergia? Confira sempre a embalagem.</p>
-    <p>Dados de produtos: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> e bases irmãs, licença <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Preço de remédio: CMED/Anvisa.</p>
+    <p>Dados de produtos: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> e bases irmãs, licença <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>.</p>
     <p>Dado errado? Escreva pra <a href="mailto:contato@joaoamorim.dev">contato@joaoamorim.dev</a>. Respondemos em até 5 dias úteis (fabricantes também).</p>
     <p><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></p>
     <button type="button" class="sobre-fechar" id="sobreFechar">Fechar</button>
@@ -450,34 +489,72 @@ const baseLocal = {
 };
 const semIngredientes = d => !d || !(d.ingredients_text_pt || d.ingredients_text);
 
+// GTIN de 8 a 14 dígitos com dígito verificador certo (mesma conta do api/src/util.js): número digitado errado não vira só "sem cadastro".
+function eanValido(ean){
+  if (!/^\d{8,14}$/.test(ean)) return false;
+  let soma = 0;
+  for (let i = ean.length - 2, peso = 3; i >= 0; i--, peso = 4 - peso) soma += Number(ean[i]) * peso;
+  return (10 - (soma % 10)) % 10 === Number(ean[ean.length - 1]);
+}
 function setCode(k, code, abrir){
   code = String(code || "").replace(/\D/g, "");
   if (code.length < 8){ statusEl.className = "status warn"; statusEl.textContent = "Código incompleto. Confere os números."; return; }
+  const suspeito = !eanValido(code);   // dígito final errado: busca mesmo assim (a base aceita código torto), mas se não achar avisa que foi o número
   statusEl.className = "status"; statusEl.textContent = "";
+  if (abrir && mode === "one") result.classList.add("hidden");   // leu outro: o cartão "carregando" entra no lugar do veredito antigo
   prod[k] = { code, status: "loading" }; renderSlot(k); render();
   const local = baseLocal.get(code);
   buscar(code).then(d => {
     if (!prod[k] || prod[k].code !== code) return;
     if (d && local && semIngredientes(d)) d = { ...d, ingredients_text_pt: local.ingredients_text_pt, _lido: true, _rotulo: local._rotulo };
     if (!d && local) d = local;
-    prod[k] = { code, status: d ? "ok" : "miss", data: d }; renderSlot(k); render();
+    prod[k] = { code, status: d ? "ok" : "miss", data: d, suspeito }; renderSlot(k); render();
     if (abrir && ready()) goBtn.click();   // leu pela câmera/foto ou veio do "Tem melhor?": já abre o veredito, sem tocar em Analisar
   }).catch(() => {
     if (!prod[k] || prod[k].code !== code) return;
     prod[k] = local ? { code, status: "ok", data: local } : { code, status: "erro" }; renderSlot(k); render();
   });
 }
+// Carregando (igual ao Open Food Facts): faixa "Buscando…" com ✕ + o código lido desenhado em barras.
+function cartaoCarregando(k, code){
+  const f = el("div","found loading"), faixa = el("div","faixa"), nm = el("span","nm","Buscando…");
+  const x = el("button","x","×"); x.setAttribute("aria-label","Cancelar"); x.onclick = () => { prod[k] = null; renderSlot(k); render(); };
+  faixa.append(nm, x); f.append(faixa);
+  const svg = barrasEAN(code);
+  if (svg){ const e = el("div","ean"); e.innerHTML = svg; f.append(e); } else f.append(el("p","busc",code));
+  f.append(el("p","busc","Procurando nas bases abertas, com milhões de produtos…"));
+  return f;
+}
+// EAN-13 (e UPC-A, com 0 na frente) em SVG: barras pretas + os números embaixo. Outro tamanho = null (mostra só o número).
+function barrasEAN(code){
+  if (code.length === 12) code = "0" + code;
+  if (!/^\d{13}$/.test(code)) return null;
+  const L = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
+  const G = L.map(b => [...b].reverse().map(c => c === "0" ? "1" : "0").join("")), R = L.map(b => [...b].map(c => c === "0" ? "1" : "0").join(""));
+  const PAR = ["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"][+code[0]];
+  let bits = "101";
+  for (let i = 1; i <= 6; i++) bits += (PAR[i-1] === "L" ? L : G)[+code[i]];
+  bits += "01010";
+  for (let i = 7; i <= 12; i++) bits += R[+code[i]];
+  bits += "101";
+  const guarda = i => i < 3 || (i >= 45 && i < 50) || i >= 92;
+  let r = "";
+  [...bits].forEach((b, i) => { if (b === "1") r += `<rect x="${i + 9}" y="0" width="1" height="${guarda(i) ? 56 : 50}"/>`; });
+  const txt = (x, t) => `<text x="${x}" y="63" font-size="9" text-anchor="middle" font-family="Barlow,sans-serif">${t}</text>`;
+  r += txt(4, code[0]) + [...code.slice(1, 7)].map((d, i) => txt(16 + i * 7, d)).join("") + [...code.slice(7)].map((d, i) => txt(62 + i * 7, d)).join("");
+  return `<svg viewBox="0 0 113 64" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Código ${code}" fill="#000">${r}</svg>`;
+}
 function renderSlot(k){
   const box = document.querySelector(`[data-found="${k}"]`), pick = document.querySelector(`[data-pick="${k}"]`);
   box.innerHTML = ""; const p = prod[k];
   pick.classList.toggle("hidden", !!p);
   if (!p) return;
+  if (p.status === "loading"){ box.append(cartaoCarregando(k, p.code)); return; }
   const f = el("div", "found" + (p.status === "miss" || p.status === "erro" ? " miss" : ""));
   if (p.status === "ok" && p.data.image_front_small_url){ const im = el("img"); im.src = p.data.image_front_small_url; im.alt = ""; f.append(im); }
   const t = el("div");
-  if (p.status === "loading") t.append(el("div","nm","Buscando…"), el("div","sub",p.code));
   if (p.status === "ok") t.append(el("div","nm",nomeProd(p.data)), el("div","sub",[p.data.quantity, p.code, p.data._lido ? "lido do rótulo" : ""].filter(Boolean).join(" · ")));
-  if (p.status === "miss") t.append(el("div","nm","Produto não cadastrado na base"), el("div","sub",p.code + " · lê os ingredientes do rótulo abaixo"));
+  if (p.status === "miss") t.append(el("div","nm",p.suspeito ? "Número não confere" : "Produto não cadastrado na base"), el("div","sub",p.code + (p.suspeito ? " · o último dígito tá errado: confere o número, ou lê o rótulo abaixo" : " · lê os ingredientes do rótulo abaixo")));
   if (p.status === "erro") t.append(el("div","nm","Sem conexão"), el("div","sub","Confere a internet e toca no ↻"));
   f.append(t);
   if (p.status === "erro"){ const r = el("button","x","↻"); r.setAttribute("aria-label","Tentar de novo"); r.onclick = () => setCode(k, p.code); f.append(r); }
@@ -593,8 +670,10 @@ async function usarIngredientes(k, texto, fonte){
 function ready(){ const ok = k => prod[k] && prod[k].status === "ok"; return mode === "one" ? ok("A") : ok("A") && ok("B"); }
 function render(){ goBtn.textContent = mode === "one" ? "Analisar" : "Comparar"; goBtn.disabled = !ready() || busy; }
 
-document.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { const k = b.dataset.ok; setCode(k, document.querySelector(`[data-code="${k}"]`).value); });
-document.querySelectorAll("[data-code]").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") setCode(i.dataset.code, i.value); }));
+// com a câmera no topo não tem botão Analisar: digitou e deu OK, já abre o veredito (igual a ler pela câmera)
+const auto = () => document.body.classList.contains("meio");
+document.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { const k = b.dataset.ok; setCode(k, document.querySelector(`[data-code="${k}"]`).value, auto()); });
+document.querySelectorAll("[data-code]").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") setCode(i.dataset.code, i.value, auto()); }));
 
 /* ---------- leitor de código de barras ----------
    Android (Chrome): leitor nativo do sistema (BarcodeDetector).
@@ -603,9 +682,10 @@ const FORMATOS = ["EAN13", "EAN8", "UPCA", "UPCE"];
 let nativo = null;
 if ("BarcodeDetector" in window){ try { nativo = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] }); } catch (e) { nativo = null; } }
 const ZW = window.ZXingWASM;
-if (ZW) ZW.prepareZXingModule({ overrides: { locateFile: (path, prefix) => path.endsWith(".wasm") ? new URL("lib/" + path, location.href).href : prefix + path }, fireImmediately: true });
+// Com leitor nativo o ZXing (950 KB de wasm) nem carrega: só baixa se o nativo quebrar (detect lança) ou não existir.
+if (ZW && !nativo) ZW.prepareZXingModule({ overrides: { locateFile: (path, prefix) => path.endsWith(".wasm") ? new URL("lib/" + path, location.href).href : prefix + path }, fireImmediately: true });
 async function detectar(src){
-  if (nativo){ try { const r = await nativo.detect(src); if (r && r[0]) return r[0].rawValue; } catch (e) {} }
+  if (nativo){ try { const r = await nativo.detect(src); return r && r[0] ? r[0].rawValue : null; } catch (e) { /* nativo quebrou: cai pro ZXing */ } }
   if (!ZW) return null;
   let data = src;
   if (!(src instanceof Blob) && !(src instanceof ImageData)){ const c = src; data = c.getContext("2d").getImageData(0, 0, c.width, c.height); }
@@ -621,12 +701,14 @@ function fecharScanner(){
   $("#scanTorch").classList.add("hidden"); $("#scanTorch").setAttribute("aria-pressed","false");
 }
 // câmera sempre no topo, com o app embaixo
-const dicaMira = k => mode === "two" ? "Aponte pro produto " + k : "Aponte pro código de barras";
+const dicaMira = k => mode === "two" ? "Aponte pro produto " + k : "";   // 1 produto: o visor já diz tudo (a frase fica no cartão embaixo)
 function mira(k){ alvo = k; $("#scanMsg").textContent = dicaMira(k); }
 function encolher(sim){ $("#scanner").classList.toggle("meio", !!sim); document.body.classList.toggle("meio", !!sim); }
-let tr = null, ultimo = { code: null, t: 0 };
-async function abrirScanner(k, auto, meio){
+let tr = null, ultimo = { code: null, t: 0 }, abrindo = false;
+async function abrirScanner(k, auto){
   if (!nativo && !ZW){ statusEl.className = "status warn"; statusEl.textContent = "Leitor não carregou. Digita o número do código."; return; }
+  if (rodando || abrindo){ mira(k); return; }   // já ligada ou ligando (getUserMedia demora): 2 toques não podem abrir 2 câmeras
+  abrindo = true;
   mira(k); $("#scanner").classList.remove("hidden"); encolher(true); ultimo = { code: null, t: 0 };
   try{
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -637,15 +719,15 @@ async function abrirScanner(k, auto, meio){
     $("#scanTorch").classList.toggle("hidden", !caps.torch);
     video.srcObject = stream; await video.play();
   }catch(e){
-    fecharScanner(); if (auto) return;   // abertura sozinha: sem câmera, fica quieto na tela
+    abrindo = false; fecharScanner(); if (auto) return;   // abertura sozinha: sem câmera, fica quieto na tela
     statusEl.className = "status warn";
-    statusEl.textContent = NO_APP
+    statusEl.textContent = NATIVO
       ? "Câmera bloqueada. Libera em Configurações → Apps → Leva ou não → Permissões → Câmera, ou digita o número."
       : "Não consegui abrir a câmera. Libera a câmera pro site (Ajustes → Safari → Câmera) ou digita o número.";
     return;
   }
-  tDica = setTimeout(() => { if (rodando) $("#scanMsg").textContent = "Não tá lendo? Afasta um pouco (uns 15 cm) pra câmera focar, e deixa o código deitado na faixa."; }, 5000);
-  rodando = true; let volta = 0;
+  tDica = setTimeout(() => { if (rodando) $("#scanMsg").textContent = "Não tá lendo? Afasta uns 15 cm e deixa o código deitado."; }, 5000);
+  abrindo = false; rodando = true; let volta = 0;
   const passo = async () => {
     if (!rodando) return;
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -664,9 +746,9 @@ async function abrirScanner(k, auto, meio){
           const repetido = code === ultimo.code && (mode === "two" || agora - ultimo.t < 4000);
           if (mesmo || repetido){ ultimo = { code, t: agora }; }   // mesmo produto na frente da câmera: não analisa de novo
           else {
-            ultimo = { code, t: agora }; Sons.bipe(); clearTimeout(tDica);
+            ultimo = { code, t: agora }; Sons.bipe(); clearTimeout(tDica); piscaLeu();
             const lido = alvo, outro = alvo === "A" ? "B" : "A";
-            if (mode === "one") $("#scanMsg").textContent = "Aponte pro próximo código";
+            if (mode === "one") $("#scanMsg").textContent = "";
             else if (prod[outro]) fecharScanner();   // comparar: os dois lidos = fecha e mostra a comparação
             else mira(outro);                        // comparar: leu um, já mira o outro
             setCode(lido, code, true);
@@ -680,6 +762,9 @@ async function abrirScanner(k, auto, meio){
   passo();
 }
 $("#scanClose").onclick = fecharScanner;
+// leu: a mira redonda pisca em ouro (o "pegou!" que dá pra ver)
+let tLeu = null;
+function piscaLeu(){ const sc = $("#scanner"); sc.classList.add("leu"); clearTimeout(tLeu); tLeu = setTimeout(() => sc.classList.remove("leu"), 450); }
 $("#scanTorch").onclick = async () => {
   const b = $("#scanTorch"), liga = b.getAttribute("aria-pressed") !== "true";
   try { await tr.applyConstraints({ advanced: [{ torch: liga }] }); b.setAttribute("aria-pressed", String(liga)); } catch (e) {}
@@ -687,10 +772,9 @@ $("#scanTorch").onclick = async () => {
 // desliga a câmera se o app for pra segundo plano (não fica com a câmera ligada à toa)
 document.addEventListener("visibilitychange", () => { if (document.hidden && rodando) fecharScanner(); });
 // botão voltar do Android: fecha o leitor, depois o resultado, e só então sai do app
-const CAP = CAPX, NO_APP = NATIVO;
-if (NO_APP){
+if (NATIVO){
   let AppPl = null;
-  try { AppPl = (CAP.Plugins && CAP.Plugins.App) || (CAP.registerPlugin && CAP.registerPlugin("App")); } catch (e) {}
+  try { AppPl = (CAPX.Plugins && CAPX.Plugins.App) || (CAPX.registerPlugin && CAPX.registerPlugin("App")); } catch (e) {}
   if (AppPl && AppPl.addListener) AppPl.addListener("backButton", () => {
     if (sobreAberto()) { fechaSobre(); return; }
     if (!$("#scanner").classList.contains("hidden")) { fecharScanner(); return; }
@@ -703,7 +787,7 @@ document.querySelectorAll("[data-scan]").forEach(b => b.onclick = () => { if (ro
 // abriu o app (ou voltou pra ele) na tela inicial: já abre o leitor, sem precisar tocar (fora de teste automatizado)
 const abreSozinho = () => {
   if (navigator.webdriver || rodando || sobreAberto() || mode !== "one") return;
-  if (result.classList.contains("hidden") ? !prod.A : !!prod.A) abrirScanner("A", true, true);   // sempre no topo, com o app aparecendo embaixo
+  if (result.classList.contains("hidden") ? !prod.A : !!prod.A) abrirScanner("A", true);   // sempre no topo, com o app aparecendo embaixo
 };
 setTimeout(abreSozinho, 300);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) abreSozinho(); });
@@ -720,8 +804,9 @@ document.querySelectorAll("[data-photo]").forEach(inp => inp.onchange = async ()
   }catch(e){ statusEl.className = "status warn"; statusEl.textContent = "Não achei código de barras nessa foto. Tira mais de perto, reto e com luz."; }
 });
 
+document.body.classList.add("um");
 function setMode(m){
-  mode = m;
+  mode = m; document.body.classList.toggle("um", m === "one");
   $("#tabOne").setAttribute("aria-pressed", m === "one");
   $("#tabTwo").setAttribute("aria-pressed", m === "two");
   $("#slotB").classList.toggle("hidden", m === "one");
@@ -737,6 +822,8 @@ function setMode(m){
 }
 $("#tabOne").onclick = () => setMode("one");
 $("#tabTwo").onclick = () => setMode("two");
+// Listas: mostra "Seus produtos" (mesmo vazio, com a dica de como enche) e rola até lá
+$("#listasBtn").onclick = () => { verListas = true; renderHist(); $("#hist").scrollIntoView({ behavior: suave(), block: "start" }); };
 function clearPhotos(){ prod.A = null; prod.B = null; document.querySelectorAll("[data-code]").forEach(i => i.value = ""); renderSlot("A"); renderSlot("B"); }
 
 /* ---------- regras: www/regras.js (nrm, nomeProd, avaliar, comparar, analisarProduto) ---------- */
@@ -744,7 +831,6 @@ function clearPhotos(){ prod.A = null; prod.B = null; document.querySelectorAll(
 /* ---------- tela de resultado ---------- */
 const LABEL = {comprar:"Pode levar", moderacao:"Com moderação", evitar:"Deixa na prateleira"};
 const vOk = v => ["comprar","moderacao","evitar"].includes(v) ? v : "moderacao";
-function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text!=null) e.textContent = text; return e; }
 function list(arr, cls){ if (!Array.isArray(arr) || !arr.length) return null; const ul = el("ul","list "+cls); arr.forEach(t => ul.append(el("li",null,String(t)))); return ul; }
 function againBtn(){
   const b = el("button","again","Analisar outro");
@@ -927,7 +1013,7 @@ function showTwo(r, cat){
 /* Seus produtos: Recentes (últimos 12) + listas que ficam: Pode levar e Moderação (até 100 cada, sem repetir).
    Entram sozinhos pelo veredito; se o veredito mudar, o produto muda de lista (Deixa = sai). Tudo só no aparelho. */
 const FAV_MAX = 100;
-let aba = "rec";
+let aba = "rec", verListas = false;
 function saveHist(name, v, code){
   code = String(code || "").replace(/\D/g, "");
   name = String(name).slice(0,60);
@@ -944,7 +1030,7 @@ function saveHist(name, v, code){
 function abrirHist(code){ if (mode !== "one") setMode("one"); result.classList.add("hidden"); window.scrollTo({top:0,behavior:suave()}); setCode("A", code, true); }
 function renderHist(){
   const h = store("hist") || [], f = store("fav") || [];
-  $("#hist").classList.toggle("hidden", !h.length && !f.length);
+  $("#hist").classList.toggle("hidden", !verListas && !h.length && !f.length);
   document.querySelectorAll("[data-aba]").forEach(b => b.setAttribute("aria-pressed", b.dataset.aba === aba));
   const lista = aba === "rec" ? h : f.filter(x => x.v === aba);
   const ul = $("#histList"); ul.innerHTML = ""; ul.classList.toggle("hidden", !lista.length);
@@ -964,7 +1050,7 @@ function renderHist(){
   });
   const vazio = $("#histVazio");
   vazio.classList.toggle("hidden", !!lista.length);
-  vazio.textContent = aba === "comprar" ? "O que der Pode levar entra aqui sozinho." : aba === "moderacao" ? "O que der Com moderação entra aqui sozinho." : "";
+  vazio.textContent = aba === "comprar" ? "O que der Pode levar entra aqui sozinho." : aba === "moderacao" ? "O que der Com moderação entra aqui sozinho." : "Os produtos que você escanear aparecem aqui.";
   $("#favAdd").classList.toggle("hidden", aba !== "comprar");
   $("#clearHist").classList.toggle("hidden", aba !== "rec" || !h.length);
 }

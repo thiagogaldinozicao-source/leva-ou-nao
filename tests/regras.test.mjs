@@ -422,3 +422,29 @@ test("pontuação do açúcar: 'não contém açúcar' / 'sem adição de açúc
   assert.equal(tem(acu("Arroz, xarope de glicose").pontos_ruins, /^Muito açúcar: 30 g/), true);
   assert.equal(tem(acu("Arroz, mel").pontos_ruins, /^Muito açúcar: 30 g/), true);
 });
+
+test("casos do meio do mercado (raio-x 2026-10-17): mel, aveia sem glúten, leite UHT, granola, aroma natural, queijo", () => {
+  // 1 ingrediente curto ("mel") é lista, não "sem lista"
+  const mel = analisarProduto(prodT({ nova_group: 2, ingredients_text_pt: "Mel", nutriments: { sugars_100g: 80 } }), false);
+  assert.equal(tem(mel.pontos_ruins, /não tem a lista/), false);
+  assert.equal(tem(mel.pontos_ruins, /^Mel\/melado/), true);
+  // aveia com selo/frase sem glúten → ok; sem selo continua "não"; trigo + "não contém" continua "não"
+  assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Aveia em flocos", labels_tags: ["en:gluten-free"] }), false, GL), "gluten").estado, "ok");
+  assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Aveia em flocos. Não contém glúten." }), false, GL), "gluten").estado, "ok");
+  assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Aveia em flocos" }), false, GL), "gluten").estado, "nao");
+  assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Farinha de trigo. Não contém glúten." }), false, GL), "gluten").estado, "nao");
+  // leite UHT: 3 fosfatos = 1 família, não "muitos estabilizantes"
+  const uht = analisarProduto(prodT({ nova_group: 1, ingredients_text_pt: "Leite integral, estabilizantes citrato de sódio, trifosfato de sódio, monofosfato de sódio, difosfato de sódio", categories_tags: ["en:milks"], quantity: "1 L" }), false);
+  assert.equal(uht.veredito, "comprar");
+  // granola natural: mel entre os primeiros pesa 1; 14 itens sem aditivo não é "lista longa" → moderação, não deixa
+  const granola = analisarProduto(prodT({ nova_group: 3, ingredients_text_pt: "Aveia em flocos, mel, castanha do pará, castanha de caju, amêndoa, uva passa, coco ralado, semente de girassol, semente de abóbora, linhaça, chia, gergelim, canela, sal" }), false);
+  assert.equal(granola.veredito, "moderacao");
+  assert.equal(tem(granola.pontos_ruins, /^Lista longa/), false);
+  assert.equal(tem(analisarProduto(prodT({ nova_group: 4, ingredients_text_pt: "Água, açúcar, farinha, amido, sal, óleo, cacau, leite, soro, fibra, ferro, zinco, sódio, aromatizante, conservador sorbato" }), false).pontos_ruins, /^Lista longa/), true);
+  // "aroma natural" + "corante artificial" não vira aroma artificial; "aroma artificial" vira
+  assert.equal(tem(avaliar("Ingredientes: água, aroma natural de morango, corante artificial tartrazina", false).pontos_ruins, /^Aromatizante artificial/), false);
+  assert.equal(tem(avaliar("Ingredientes: água, aromatizante artificial de morango", false).pontos_ruins, /^Aromatizante artificial/), true);
+  // queijo (isento da lupa pela Anvisa) não leva ponto por "Muito sal"; produto comum leva
+  assert.equal(tem(analisarProduto(prodT({ nova_group: 3, ingredients_text_pt: "Leite, sal, coalho", nutriments: { salt_100g: 1.6 }, categories_tags: ["en:cheeses"] }), false).pontos_ruins, /sal|sódio/), false);
+  assert.equal(tem(analisarProduto(prodT({ nova_group: 3, ingredients_text_pt: "Atum, sal", nutriments: { salt_100g: 1.6 } }), false).pontos_ruins, /^Alto em sódio|^Muito sal/), true);
+});

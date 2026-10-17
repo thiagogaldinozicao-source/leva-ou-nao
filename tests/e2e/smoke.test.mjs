@@ -303,9 +303,9 @@ describe("Leva ou não? no navegador", { concurrency: true }, () => {
       const btn = page.locator("#sobreBtn"), dlg = page.locator("#sobre");
       const caixa = await btn.boundingBox();
       assert.ok(caixa.width >= 44 && caixa.height >= 44, `alvo do ⓘ ${caixa.width}x${caixa.height} < 44px`);
-      const h1 = await page.locator("h1").boundingBox();
       assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= 375 && caixa.y >= 0, "ⓘ dentro da tela");
-      assert.ok(caixa.x >= h1.x + h1.width, "ⓘ na mesma linha do título, à direita, sem encostar nele (cabeçalho enxuto)");
+      // ⓘ mora na barra de baixo (Escanear · Comparar · Listas · Sobre), sempre à mão, colado no fim da tela
+      assert.ok(caixa.y + caixa.height <= page.viewportSize().height && caixa.y + caixa.height >= page.viewportSize().height - 16, "ⓘ na barra de baixo");
       const go = await page.locator("#go").boundingBox();   // dono 09-28: "tem q ser enxuto pra caber bem"
       assert.ok(go.y + go.height <= page.viewportSize().height, `Analisar fora da 1ª tela (${Math.round(go.y + go.height)} > ${page.viewportSize().height})`);
       const ativo = () => page.evaluate(() => document.activeElement && document.activeElement.id);

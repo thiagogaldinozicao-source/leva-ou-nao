@@ -19,10 +19,11 @@ Produto sem cadastro → ler ingredientes do rótulo (Android: ML Kit no aparelh
 
 ## Mapa
 - `www/index.html` — casca do app (HTML + CSS + JS de tela; motor e regras foram pra arquivos próprios). `www/lib/` = ZXing wasm (não editar).
-  Faixas (em 2026-09-28, depois do layout enxuto; mudou? `grep -n '/\* ----------'` antes): tema escuro fixo no app nativo 23 ·
-  CSS 25-223 (tokens claro/escuro 34-65; veredito = faixa/mini-carimbo com glifo em máscara SVG ~108-158; bloco `sobre` 208-223) · HTML 226-303 (`<dialog id="sobre">` 293-303) · JS 309-867: busca própria/bases abertas 325-393 ·
-  baseLocal + renderSlot 394-439 · OCR/rótulo (painel + ML Kit/iOS) 440-541 · scanner ZXing/BarcodeDetector 542-646 ·
-  tela de resultado (usa `Regras`/`Categorias`/`Troca`) 647-827 · histórico 828-858 · ⓘ Sobre 859-866.
+  Faixas (em 2026-10-17, depois do visual liso; mudou? `grep -n '/\* ----------'` antes): tema escuro fixo no app nativo 23 ·
+  CSS 26-294 (tokens claro/escuro 35-66; visor/câmera no topo, cartões e barra de baixo; bloco `sobre` 273-293) · HTML 296-397 (`<dialog id="sobre">` 373-391) ·
+  JS 398-1102: busca própria/bases abertas 414-482 · baseLocal + renderSlot 483-573 · OCR/rótulo (painel + ML Kit/iOS) 574-677 ·
+  scanner (BarcodeDetector nativo; ZXing wasm só sem nativo) 678-828 · tela de resultado (usa `Regras`/`Categorias`/`Troca`) 831-1084 · ⓘ Sobre 1085-1093 · som 1094-1101.
+- `www/sons.js` — bipe ao ler e clique nos botões, sintetizados (Web Audio) + vibração; escolha no ⓘ → `globalThis.Sons`.
 - `www/regras.js` — motor de regras de ALIMENTO (NOVA, açúcar, adoçante, corante, conservante) → `globalThis.Regras`.
 - `www/categorias.js` — veredito de cosmético/pet/limpeza e informação (sem veredito) de remédio → `globalThis.Categorias`.
 - `www/troca.js` — "🔁 Tem melhor?": categoria do produto (OFF) → URL da busca no OFF (Brasil, mais escaneados) → até 3 trocas com "Pode levar" → `globalThis.Troca`; puro, o fetch e o botão ficam no `index.html` (`trocaBox`).
