@@ -9,7 +9,7 @@ function ingredientesDe(raw, limpo){
   const i = t.search(/ingredientes?\s*[:.;]?/);
   if (i < 0) {
     const hits = (t.match(/(acucar|xarope|sucralose|esulfame|aspartame|conservador|corante|aromatizante|aroma|espessante|estabilizante|acidulante|farinha|soro de leite|gordura)/g) || []).length;
-    if (limpo && t.length > 3) { const seg = t.split(/(alergicos|contem gluten|nao contem gluten|informacao nutricional|porcao)/)[0]; return { achou: true, texto: seg.trim(), lista: seg.split(/[,;]|\se\s(?=[^,]*$)/).map(x => x.trim()).filter(x => x.length > 1) }; }
+    if (limpo && t.length >= 2) {   /* "mel", "sal", "ovo": 1 ingrediente só também é lista */ const seg = t.split(/(alergicos|contem gluten|nao contem gluten|informacao nutricional|porcao)/)[0]; return { achou: true, texto: seg.trim(), lista: seg.split(/[,;]|\se\s(?=[^,]*$)/).map(x => x.trim()).filter(x => x.length > 1) }; }
     if (hits >= 3) return { achou: true, semOrdem: true, texto: t.slice(0, 1500), lista: [] };
   }
   let seg = i >= 0 ? t.slice(i).replace(/^ingredientes?\s*[:.;]?\s*/, "") : t;
@@ -55,11 +55,13 @@ function perfilGluten(c){
   const lim = c.sem.replace(GL_NEG, " ");
   if (c.dito.gluten === true || GL_SIM.test(lim)) return estadoPerfil("nao", "O rótulo diz: contém glúten");
   if (c.al.includes("en:gluten") || c.alerg.some(a => /^(trigo|centeio|cevada|aveia)$/.test(a))) return estadoPerfil("nao", "Glúten está nos alérgenos");
+  const selo = c.lb.some(x => /^en:(no-gluten|gluten-free)$/.test(x)), diz = c.dito.gluten === false || c.t.search(GL_NEG) >= 0;
   const g = lim.match(GL_GRAO);
-  if (g) return estadoPerfil("nao", "Tem " + (NOME_ING[g[1]] || g[1]) + " nos ingredientes");
+  // Grão vence o "não contém" (trigo escrito = protege o celíaco), MENOS aveia: existe aveia certificada sem glúten, e aí o selo/frase manda
+  if (g && !(/^(aveia|avena|oats?)$/.test(g[1]) && (selo || diz))) return estadoPerfil("nao", "Tem " + (NOME_ING[g[1]] || g[1]) + " nos ingredientes");
   if (c.tr.includes("en:gluten") || GL_GRAO.test(c.tracos)) return estadoPerfil("atencao", "Pode ter traços de glúten");
-  if (c.lb.some(x => /^en:(no-gluten|gluten-free)$/.test(x))) return estadoPerfil("ok", "Selo de sem glúten");
-  if (c.dito.gluten === false || c.t.search(GL_NEG) >= 0) return estadoPerfil("ok", "O rótulo diz: não contém glúten");
+  if (selo) return estadoPerfil("ok", "Selo de sem glúten");
+  if (diz) return estadoPerfil("ok", "O rótulo diz: não contém glúten");
   return estadoPerfil("atencao", c.t || c.al.length ? "Não achei glúten, mas a embalagem não confirma" : "Não deu pra confirmar");
 }
 function perfilLactose(c){
@@ -113,7 +115,10 @@ function avaliar(raw, isBaby, limpo, perfis){
   const vd = vdAdd ? parseInt(vdAdd[1]) : null;
   if (vd != null && vd >= 20) bad(2, "Muito açúcar adicionado (" + vd + "% do dia numa porção)", "Uma porção já leva " + vd + "% do açúcar adicionado que dá pra comer no dia todo.");
   else if (vd != null && vd >= 8) bad(1, "Açúcar adicionado: " + vd + "% do dia por porção");
-  if (soTabela) {} else if (acucarCedo) bad(2, "Açúcar/xarope entre os primeiros ingredientes", "Quando o açúcar aparece no começo da lista, ele é um dos ingredientes que mais tem.");
+  // Mel/melado/rapadura como ÚNICO açúcar dos primeiros (granola, barrinha): conta, mas pesa menos que açúcar refinado/xarope.
+  const soNatural = acucarCedo && !ACU_ADD.test(nrm(top3).replace(ACU_NEG, " ").replace(/(?<![a-z])(mel|melado|melaco|rapadura)(?![a-z])/g, " "));
+  if (soTabela) {} else if (soNatural) bad(1, "Mel/melado entre os primeiros ingredientes", "Mel e melado são açúcar também: no começo da lista, é um dos ingredientes que mais tem.");
+  else if (acucarCedo) bad(2, "Açúcar/xarope entre os primeiros ingredientes", "Quando o açúcar aparece no começo da lista, ele é um dos ingredientes que mais tem.");
   else if (temAcucar) { if (vd == null) bad(1, "Tem açúcar adicionado"); }
   else if (vd == null || vd === 0) bons.push("Sem açúcar adicionado");
 
@@ -134,14 +139,16 @@ function avaliar(raw, isBaby, limpo, perfis){
   if (/hidrogenada/.test(t)) bad(2, "Gordura hidrogenada", "Gordura hidrogenada pode ter gordura trans, que é melhor evitar.");
   else if (/gordura vegetal|oleo de palma|aceite vegetal|aceite de palma/.test(t)) bad(1, "Gordura vegetal/palma");
 
-  if (/(artificial|identico ao natural)/.test(t) && /arom/.test(t)) bad(1, "Aromatizante artificial", "Aroma artificial reproduz o sabor; não vem da fruta.");
+  // "artificial" tem que estar NO item do aroma: "aroma natural, corante artificial" não é aroma artificial
+  if ((L.length ? L : t.split(/[,;]/)).some(x => /arom/.test(x) && /(artificial|identico ao natural)/.test(x))) bad(1, "Aromatizante artificial", "Aroma artificial reproduz o sabor; não vem da fruta.");
   if (/glutamato|realcador de sabor/.test(t)) bad(1, "Realçador de sabor (glutamato)");
   if (/^.{0,12}soro de le/.test(L[0] || "")) bad(2, "Soro de leite é o 1º ingrediente", "Soro de leite em 1º lugar é o que se vê em bebida láctea, que é uma categoria diferente do leite.");
 
   const suco = t.match(/suco[^%]{0,40}?\(?\s*(\d+[.,]?\d*)\s*%/);
   if (suco && parseFloat(suco[1].replace(",", ".")) < 10) bad(2, "Pouquíssima fruta (" + suco[1] + "%)", "O rótulo declara só " + suco[1] + "% de suco: o resto da lista é água e outros ingredientes.");
 
-  const aditivos = (t.match(/(goma|carragena|carboximetilcelulose|polifosfato|edta|fosfato|citrato trissodico|lecitina|espessante|estabilizante|emulsificante|amido modificado)/g) || []).length;
+  // Cada família conta 1 vez: leite UHT traz tri/mono/difosfato (3 "fosfato") e não é "muitos estabilizantes"
+  const aditivos = new Set(t.match(/(goma|carragena|carboximetilcelulose|polifosfato|edta|fosfato|citrato trissodico|lecitina|espessante|estabilizante|emulsificante|amido modificado)/g) || []).size;
   if (aditivos >= 4) bad(1, "Muitos espessantes/estabilizantes (" + aditivos + ")");
 
   if (/cafeina|guarana/.test(t) && isBaby) bad(2, "Tem cafeína");
@@ -149,7 +156,8 @@ function avaliar(raw, isBaby, limpo, perfis){
   const n = L.length;
   if (soTabela) { ruins.push("Não consegui ler os ingredientes, só a tabela"); dicas.push("Pra análise completa, tira foto da lista de ingredientes também."); }
   if (!soTabela && n && n <= 5 && pts === 0) { bons.unshift("Lista curtinha (" + n + " ingredientes), comida de verdade"); dicas.unshift("Lista curta com tudo que dá pra reconhecer: esse é o tipo que vale levar."); }
-  else if (!soTabela && n >= 14) bad(1, "Lista longa (" + n + " ingredientes)");
+  // Lista longa só pesa quando tem aditivo no meio: granola com 14 itens de verdade (castanha, semente, fruta) não é "industrial"
+  else if (!soTabela && n >= 14 && /(corante|conserv|aromat|espessante|estabilizante|emulsificante|acidulante|edulcorante|realcador|antioxidante|regulador de acidez|antiumectante)/.test(t)) bad(1, "Lista longa (" + n + " ingredientes)");
 
   let v = pts >= 3 ? "evitar" : pts >= 1 ? "moderacao" : "comprar";
   if (isBaby && pts >= 2) v = "evitar";
@@ -210,12 +218,13 @@ function ehLiquido(d){
    in natura (NOVA 1), leites e leite em pó, leites fermentados, queijos, ovos, farinhas, azeite/óleos, sal, fórmulas infantis, suplementos, bebida alcoólica.
    O OFF não diz "sem adição": NOVA 1 já é isso; pelas categorias, só vale sem açúcar na lista. Só cala, nunca acusa. */
 const LUPA_VEDADA = /en:(?:cheeses|milks|dried-milks|powdered-milks|fermented-milks|yogurts|eggs|flours|olive-oils|vegetable-oils|salts|infant-formulas|dietary-supplements|alcoholic-beverages)(?:\s|$)/;
+// lista inteira: ingredientesDe corta e o açúcar sumia. Vale pra lupa E pra "Muito sal" (queijo e manteiga não levam ponto por sal).
+const lupaVedada = (d, ing) => +d.nova_group === 1 || (LUPA_VEDADA.test((Array.isArray(d.categories_tags) ? d.categories_tags : []).join(" ")) && !(ing && acucarAdicionado(ing)));
 function lupaDe(d, ing){
   const n = d.nutriments || {}, num = k => { const v = n[k]; return v == null || v === "" || !isFinite(+v) ? null : +v; };
   const na = num("sodium_100g"), sal = num("salt_100g");
   const dado = { acucar: num("added-sugars_100g"), gordura: num("saturated-fat_100g"), sodio: na != null ? na * 1000 : sal != null ? sal / 2.5 * 1000 : null };
-  const cat = (Array.isArray(d.categories_tags) ? d.categories_tags : []).join(" ");
-  const vedada = +d.nova_group === 1 || (LUPA_VEDADA.test(cat) && !(ing && acucarAdicionado(ing)));   // lista inteira: ingredientesDe corta e o açúcar sumia
+  const vedada = lupaVedada(d, ing);
   const lido = (d._rotulo && Array.isArray(d._rotulo.altoEm) ? d._rotulo.altoEm : []).map(k => LUPA_ROT[k]);
   const liq = ehLiquido(d), un = liq ? "100 ml" : "100 g", res = [];
   for (const id of ["acucar", "gordura", "sodio"]) {
@@ -252,7 +261,7 @@ function analisarProduto(d, isBaby, perfis){
   // A gordura saturada só fala pela lupa (era um limite próprio de 5 g, sem ponto): 6 g/100 g sólido, 3 g/100 ml líquido.
   const lupa = lupaDe(d, ing), temLupa = id => lupa.some(x => x.id === id);
   if (acu != null && acu >= 22.5 && acucarAdd && !temLupa("acucar")){ pts += 1; ruins.push("Muito açúcar: " + (+acu).toFixed(0) + " g em 100 g"); }
-  if (sal != null && sal >= 1.5 && !temLupa("sodio")){ pts += 1; ruins.push("Muito sal: " + (+sal).toFixed(1) + " g em 100 g"); }
+  if (sal != null && sal >= 1.5 && !temLupa("sodio") && !lupaVedada(d, ing)){ pts += 1; ruins.push("Muito sal: " + (+sal).toFixed(1) + " g em 100 g"); }
   pts += lupa.length; ruins.unshift(...lupa.map(x => x.txt));
   let v = pts >= 3 ? "evitar" : pts >= 1 ? "moderacao" : "comprar";
   if (isBaby && pts >= 2) v = "evitar";

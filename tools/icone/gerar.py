@@ -81,13 +81,13 @@ if __name__ == "__main__":
     mascara = svg(0.80)              # maskable: tudo dentro do círculo de 80%
     redondo = svg(1.14, raio=225)     # favicon: cantos arredondados (≈22%)
 
-    (ICONS / "icon.svg").write_text(cheio)
+    # icon.svg saiu do www/ (sem uso; o favicon é o redondo abaixo)
     (RAIZ / "www" / "favicon.svg").write_text(redondo)
     png(cheio, 180).save(ICONS / "apple-touch-icon.png", optimize=True)
     png(cheio, 192).save(ICONS / "icon-192.png", optimize=True)
     png(cheio, 512).save(ICONS / "icon-512.png", optimize=True)
     png(mascara, 512).save(ICONS / "icon-maskable-512.png", optimize=True)
     png(redondo, 32, opaco=False).save(ICONS / "favicon-32.png", optimize=True)
-    png(cheio, 1024).save(ICONS / "icon-only.png", optimize=True)
+    # icon-only.png saiu do www/ (103 KB sem uso no site); o PNG grande é o assets/icon-1024.png
     png(cheio, 1024).save(RAIZ / "assets" / "icon-1024.png", optimize=True)  # fonte do APK (Capacitor)
     print("ok")

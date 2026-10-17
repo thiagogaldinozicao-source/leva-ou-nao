@@ -354,7 +354,7 @@ dialog.sobre:not([open]){display:none}
     <button class="clear" id="clearHist">Limpar lista</button>
   </section>
 
-  <p class="fine">Nada é salvo além do nome e veredito no histórico. Dados do Open Food Facts, Open Beauty Facts, Open Pet Food Facts e Open Products Facts (bases abertas e colaborativas, licença ODbL) e da CMED/Anvisa (preços de remédio). Não substitui pediatra ou nutricionista.</p>
+  <p class="fine">Nada é salvo além do nome e veredito no histórico. Dados do Open Food Facts, Open Beauty Facts, Open Pet Food Facts e Open Products Facts (bases abertas e colaborativas, licença ODbL). Não substitui pediatra ou nutricionista.</p>
 </main>
 
 <nav class="nav" aria-label="Menu">
@@ -383,7 +383,7 @@ dialog.sobre:not([open]){display:none}
     </fieldset>
     <p>Ajuda a comparar rótulos: olha ingredientes, açúcar adicionado, adoçante, corante, conservante e NOVA, e mostra o motivo de cada ponto. <a href="criterios.html">Ver os critérios</a></p>
     <p><strong>Não substitui nutricionista, médico ou pediatra.</strong> Alergia? Confira sempre a embalagem.</p>
-    <p>Dados de produtos: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> e bases irmãs, licença <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Preço de remédio: CMED/Anvisa.</p>
+    <p>Dados de produtos: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> e bases irmãs, licença <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>.</p>
     <p>Dado errado? Escreva pra <a href="mailto:contato@joaoamorim.dev">contato@joaoamorim.dev</a>. Respondemos em até 5 dias úteis (fabricantes também).</p>
     <p><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></p>
     <button type="button" class="sobre-fechar" id="sobreFechar">Fechar</button>
@@ -489,9 +489,17 @@ const baseLocal = {
 };
 const semIngredientes = d => !d || !(d.ingredients_text_pt || d.ingredients_text);
 
+// GTIN de 8 a 14 dígitos com dígito verificador certo (mesma conta do api/src/util.js): número digitado errado não vira só "sem cadastro".
+function eanValido(ean){
+  if (!/^\d{8,14}$/.test(ean)) return false;
+  let soma = 0;
+  for (let i = ean.length - 2, peso = 3; i >= 0; i--, peso = 4 - peso) soma += Number(ean[i]) * peso;
+  return (10 - (soma % 10)) % 10 === Number(ean[ean.length - 1]);
+}
 function setCode(k, code, abrir){
   code = String(code || "").replace(/\D/g, "");
   if (code.length < 8){ statusEl.className = "status warn"; statusEl.textContent = "Código incompleto. Confere os números."; return; }
+  const suspeito = !eanValido(code);   // dígito final errado: busca mesmo assim (a base aceita código torto), mas se não achar avisa que foi o número
   statusEl.className = "status"; statusEl.textContent = "";
   if (abrir && mode === "one") result.classList.add("hidden");   // leu outro: o cartão "carregando" entra no lugar do veredito antigo
   prod[k] = { code, status: "loading" }; renderSlot(k); render();
@@ -500,7 +508,7 @@ function setCode(k, code, abrir){
     if (!prod[k] || prod[k].code !== code) return;
     if (d && local && semIngredientes(d)) d = { ...d, ingredients_text_pt: local.ingredients_text_pt, _lido: true, _rotulo: local._rotulo };
     if (!d && local) d = local;
-    prod[k] = { code, status: d ? "ok" : "miss", data: d }; renderSlot(k); render();
+    prod[k] = { code, status: d ? "ok" : "miss", data: d, suspeito }; renderSlot(k); render();
     if (abrir && ready()) goBtn.click();   // leu pela câmera/foto ou veio do "Tem melhor?": já abre o veredito, sem tocar em Analisar
   }).catch(() => {
     if (!prod[k] || prod[k].code !== code) return;
@@ -546,7 +554,7 @@ function renderSlot(k){
   if (p.status === "ok" && p.data.image_front_small_url){ const im = el("img"); im.src = p.data.image_front_small_url; im.alt = ""; f.append(im); }
   const t = el("div");
   if (p.status === "ok") t.append(el("div","nm",nomeProd(p.data)), el("div","sub",[p.data.quantity, p.code, p.data._lido ? "lido do rótulo" : ""].filter(Boolean).join(" · ")));
-  if (p.status === "miss") t.append(el("div","nm","Produto não cadastrado na base"), el("div","sub",p.code + " · lê os ingredientes do rótulo abaixo"));
+  if (p.status === "miss") t.append(el("div","nm",p.suspeito ? "Número não confere" : "Produto não cadastrado na base"), el("div","sub",p.code + (p.suspeito ? " · o último dígito tá errado: confere o número, ou lê o rótulo abaixo" : " · lê os ingredientes do rótulo abaixo")));
   if (p.status === "erro") t.append(el("div","nm","Sem conexão"), el("div","sub","Confere a internet e toca no ↻"));
   f.append(t);
   if (p.status === "erro"){ const r = el("button","x","↻"); r.setAttribute("aria-label","Tentar de novo"); r.onclick = () => setCode(k, p.code); f.append(r); }
@@ -674,9 +682,10 @@ const FORMATOS = ["EAN13", "EAN8", "UPCA", "UPCE"];
 let nativo = null;
 if ("BarcodeDetector" in window){ try { nativo = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] }); } catch (e) { nativo = null; } }
 const ZW = window.ZXingWASM;
-if (ZW) ZW.prepareZXingModule({ overrides: { locateFile: (path, prefix) => path.endsWith(".wasm") ? new URL("lib/" + path, location.href).href : prefix + path }, fireImmediately: true });
+// Com leitor nativo o ZXing (950 KB de wasm) nem carrega: só baixa se o nativo quebrar (detect lança) ou não existir.
+if (ZW && !nativo) ZW.prepareZXingModule({ overrides: { locateFile: (path, prefix) => path.endsWith(".wasm") ? new URL("lib/" + path, location.href).href : prefix + path }, fireImmediately: true });
 async function detectar(src){
-  if (nativo){ try { const r = await nativo.detect(src); if (r && r[0]) return r[0].rawValue; } catch (e) {} }
+  if (nativo){ try { const r = await nativo.detect(src); return r && r[0] ? r[0].rawValue : null; } catch (e) { /* nativo quebrou: cai pro ZXing */ } }
   if (!ZW) return null;
   let data = src;
   if (!(src instanceof Blob) && !(src instanceof ImageData)){ const c = src; data = c.getContext("2d").getImageData(0, 0, c.width, c.height); }
@@ -695,9 +704,11 @@ function fecharScanner(){
 const dicaMira = k => mode === "two" ? "Aponte pro produto " + k : "";   // 1 produto: o visor já diz tudo (a frase fica no cartão embaixo)
 function mira(k){ alvo = k; $("#scanMsg").textContent = dicaMira(k); }
 function encolher(sim){ $("#scanner").classList.toggle("meio", !!sim); document.body.classList.toggle("meio", !!sim); }
-let tr = null, ultimo = { code: null, t: 0 };
-async function abrirScanner(k, auto, meio){
+let tr = null, ultimo = { code: null, t: 0 }, abrindo = false;
+async function abrirScanner(k, auto){
   if (!nativo && !ZW){ statusEl.className = "status warn"; statusEl.textContent = "Leitor não carregou. Digita o número do código."; return; }
+  if (rodando || abrindo){ mira(k); return; }   // já ligada ou ligando (getUserMedia demora): 2 toques não podem abrir 2 câmeras
+  abrindo = true;
   mira(k); $("#scanner").classList.remove("hidden"); encolher(true); ultimo = { code: null, t: 0 };
   try{
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -708,15 +719,15 @@ async function abrirScanner(k, auto, meio){
     $("#scanTorch").classList.toggle("hidden", !caps.torch);
     video.srcObject = stream; await video.play();
   }catch(e){
-    fecharScanner(); if (auto) return;   // abertura sozinha: sem câmera, fica quieto na tela
+    abrindo = false; fecharScanner(); if (auto) return;   // abertura sozinha: sem câmera, fica quieto na tela
     statusEl.className = "status warn";
-    statusEl.textContent = NO_APP
+    statusEl.textContent = NATIVO
       ? "Câmera bloqueada. Libera em Configurações → Apps → Leva ou não → Permissões → Câmera, ou digita o número."
       : "Não consegui abrir a câmera. Libera a câmera pro site (Ajustes → Safari → Câmera) ou digita o número.";
     return;
   }
   tDica = setTimeout(() => { if (rodando) $("#scanMsg").textContent = "Não tá lendo? Afasta uns 15 cm e deixa o código deitado."; }, 5000);
-  rodando = true; let volta = 0;
+  abrindo = false; rodando = true; let volta = 0;
   const passo = async () => {
     if (!rodando) return;
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -761,10 +772,9 @@ $("#scanTorch").onclick = async () => {
 // desliga a câmera se o app for pra segundo plano (não fica com a câmera ligada à toa)
 document.addEventListener("visibilitychange", () => { if (document.hidden && rodando) fecharScanner(); });
 // botão voltar do Android: fecha o leitor, depois o resultado, e só então sai do app
-const CAP = CAPX, NO_APP = NATIVO;
-if (NO_APP){
+if (NATIVO){
   let AppPl = null;
-  try { AppPl = (CAP.Plugins && CAP.Plugins.App) || (CAP.registerPlugin && CAP.registerPlugin("App")); } catch (e) {}
+  try { AppPl = (CAPX.Plugins && CAPX.Plugins.App) || (CAPX.registerPlugin && CAPX.registerPlugin("App")); } catch (e) {}
   if (AppPl && AppPl.addListener) AppPl.addListener("backButton", () => {
     if (sobreAberto()) { fechaSobre(); return; }
     if (!$("#scanner").classList.contains("hidden")) { fecharScanner(); return; }
@@ -777,7 +787,7 @@ document.querySelectorAll("[data-scan]").forEach(b => b.onclick = () => { if (ro
 // abriu o app (ou voltou pra ele) na tela inicial: já abre o leitor, sem precisar tocar (fora de teste automatizado)
 const abreSozinho = () => {
   if (navigator.webdriver || rodando || sobreAberto() || mode !== "one") return;
-  if (result.classList.contains("hidden") ? !prod.A : !!prod.A) abrirScanner("A", true, true);   // sempre no topo, com o app aparecendo embaixo
+  if (result.classList.contains("hidden") ? !prod.A : !!prod.A) abrirScanner("A", true);   // sempre no topo, com o app aparecendo embaixo
 };
 setTimeout(abreSozinho, 300);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) abreSozinho(); });
@@ -821,7 +831,6 @@ function clearPhotos(){ prod.A = null; prod.B = null; document.querySelectorAll(
 /* ---------- tela de resultado ---------- */
 const LABEL = {comprar:"Pode levar", moderacao:"Com moderação", evitar:"Deixa na prateleira"};
 const vOk = v => ["comprar","moderacao","evitar"].includes(v) ? v : "moderacao";
-function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text!=null) e.textContent = text; return e; }
 function list(arr, cls){ if (!Array.isArray(arr) || !arr.length) return null; const ul = el("ul","list "+cls); arr.forEach(t => ul.append(el("li",null,String(t)))); return ul; }
 function againBtn(){
   const b = el("button","again","Analisar outro");
