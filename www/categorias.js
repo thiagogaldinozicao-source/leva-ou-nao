@@ -185,7 +185,7 @@ function semDados(d, cat){
   return { legivel: true, produto: nome(d), imagem: d.image_front_small_url || "", veredito: "moderacao",
     resumo: "Sem a lista de ingredientes não dá pra cravar.", comentario: "",
     pontos_bons: [], pontos_ruins: ["A base não tem a lista de ingredientes desse produto"], ingredientes: "",
-    _pts: 1, _n: 0, _icone: cat === "pet" ? iconePet(d) : ICONE[cat] };
+    dados: "nenhuma", incerto: true, _pts: 1, _n: 0, _icone: cat === "pet" ? iconePet(d) : ICONE[cat] };
 }
 const iconePet = d => { const e = especie(d); return e === "cao" ? "🐶" : e === "gato" ? "🐱" : ICONE.pet; };
 
@@ -195,7 +195,9 @@ function avaliar(d){
   if (cat === "alimento") return null;                  // alimento = analisarProduto() do app
   const raw = rawIng(d);
   const { t, L } = ler(raw);
-  if (!t || L.length === 0) return semDados(d, cat);
+  // Mesma régua do alimento (rotulo.js): frase de embalagem não é fórmula; leitura não conferida acusa, mas não libera.
+  const dados = globalThis.Rotulo.qualidade(raw, { quimica: true, lido: !!d._lido, conferido: !!d._conferido });
+  if (!t || L.length === 0 || dados === "nenhuma") return semDados(d, cat);
   const bons = [];
   let r, v, resumo, icone = ICONE[cat];
   if (cat === "cosmetico"){
@@ -228,8 +230,13 @@ function avaliar(d){
   }
   const n = L.length;
   if (r.pts === 0 && n <= 8) bons.unshift("Fórmula curtinha (" + n + " ingredientes)");
-  return { legivel: true, produto: nome(d), imagem: d.image_front_small_url || "", veredito: v, resumo,
-    comentario: r.dicas.slice(0, 2).join(" ") || (r.ruins.length ? "" : "Nada que chame atenção na fórmula."),
+  let incerto = false;
+  if (dados !== "ok" && v !== "evitar") {
+    incerto = !r.pts; v = "moderacao"; resumo = incerto ? "Li só uma parte do rótulo. Confere na embalagem." : "Tem ressalvas, e li só uma parte do rótulo.";
+    for (let i = bons.length; i--;) if (/^(Sem |Fórmula curt)/.test(bons[i])) bons.splice(i, 1);
+  }
+  return { legivel: true, produto: nome(d), imagem: d.image_front_small_url || "", veredito: v, resumo, dados, incerto,
+    comentario: r.dicas.slice(0, 2).join(" ") || (r.ruins.length || dados !== "ok" ? "" : "Nada que chame atenção na fórmula."),
     pontos_bons: bons.slice(0, 4), pontos_ruins: [...new Set(r.ruins)].slice(0, 6),
     ingredientes: String(raw).slice(0, 700), _pts: r.pts, _n: n, _icone: icone };
 }

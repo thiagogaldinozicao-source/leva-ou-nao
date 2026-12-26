@@ -7,6 +7,7 @@ import vm from "node:vm";
 
 const raiz = new URL("../", import.meta.url);
 const fonteRegras = readFileSync(new URL("www/regras.js", raiz), "utf8");
+vm.runInThisContext(readFileSync(new URL("www/rotulo.js", raiz), "utf8"), { filename: "www/rotulo.js" });   // qualidade da lista
 vm.runInThisContext(fonteRegras, { filename: "www/regras.js" });
 vm.runInThisContext(readFileSync(new URL("www/troca.js", raiz), "utf8"), { filename: "www/troca.js" });
 const T = globalThis.Troca;
@@ -117,7 +118,7 @@ test("urlBusca: fields cobre tudo que analisarProduto lê + o que a linha mostra
   for (const f of ["code", "product_name", "product_name_pt", "brands"]) assert.ok(campos.includes(f), "falta " + f);
   // Lê o corpo de analisarProduto em regras.js: todo `d.campo` tem que estar em fields (imagem é só da tela do produto).
   const corpo = fonteRegras.slice(fonteRegras.indexOf("function analisarProduto"), fonteRegras.lastIndexOf("globalThis.Regras ="));
-  const lidos = [...new Set([...corpo.matchAll(/\bd\.([a-z_0-9]+)/g)].map(m => m[1]))].filter(f => f !== "image_front_small_url");
+  const lidos = [...new Set([...corpo.matchAll(/\bd\.([a-z_0-9]+)/g)].map(m => m[1]))].filter(f => f !== "image_front_small_url" && !f.startsWith("_"));   // _campo = marca do próprio app, não vem do OFF
   assert.ok(lidos.length >= 5, "regex não achou os campos do motor: " + lidos);
   for (const f of lidos) assert.ok(campos.includes(f), "regras.js lê " + f + " e a busca não pede");
 });

@@ -115,7 +115,7 @@ test("comparar 2: iogurte natural ganha do iogurte com açúcar, dos dois lados"
 test("comparar 2 no modo bebê e empate", () => {
   const c = comparar(analisarProduto(fx("papinha"), true), analisarProduto(fx("nescau"), true), true);
   assert.equal(c.melhor, "a");
-  assert.equal(c.bebe, "O escolhido serve pro bebê.");
+  assert.equal(c.bebe, "O escolhido passa no modo bebê. Idade e alergia: confirma com o pediatra.");
   const agua = analisarProduto(fx("agua"), false);
   const e = comparar(agua, agua, false);
   assert.equal(e.melhor, "empate");
@@ -196,7 +196,7 @@ test("lactose: zero lactose, leite de coco, manteiga de cacau e traço de leite 
   assert.deepEqual(perfil(zero, "lactose"), { id: "lactose", estado: "ok", motivo: "O rótulo diz: sem lactose" });
   assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Leite", labels_tags: ["en:lactose-free"] }), false, LAC), "lactose").estado, "ok");
   const coco = perfil(analisarProduto(prodT({ ingredients_text_pt: "Leite de coco, água, goma guar" }), false, LAC), "lactose");
-  assert.deepEqual(coco, { id: "lactose", estado: "ok", motivo: "Sem leite nos ingredientes" });
+  assert.deepEqual(coco, { id: "lactose", estado: "ok", motivo: "Sem leite nos ingredientes", porLista: true });   // deduzido da lista, não declarado
   assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Massa de cacau, manteiga de cacau, açúcar" }), false, LAC), "lactose").estado, "ok");
   assert.equal(perfil(analisarProduto(prodT({ ingredients_text_pt: "Amendoim, sal. Alérgicos: pode conter leite." }), false, LAC), "lactose").estado, "ok");
   assert.deepEqual(perfil(analisarProduto(prodT({}), false, LAC), "lactose"), { id: "lactose", estado: "atencao", motivo: "Não deu pra confirmar" });
@@ -228,14 +228,19 @@ test("comparar 2 com perfil: quem falha perde; os dois falham → nenhum serve",
   const trigo = prodT({ ingredients_text_pt: "Farinha de trigo, água, sal, fermento" });
   const arroz = prodT({ ingredients_text_pt: "Arroz, açúcar, sal. Não contém glúten.", nova_group: 3 });
   assert.equal(comparar(analisarProduto(trigo, false), analisarProduto(arroz, false), false).melhor, "a"); // sem perfil, o trigo ganha
+  // o arroz passa no perfil mas é "evitar" (açúcar + NOVA 3): ninguém é indicado
+  const n = comparar(analisarProduto(trigo, false, GL), analisarProduto(arroz, false, GL), false, GL);
+  assert.equal(n.melhor, "nenhum");
+  assert.equal(n.perfis.motivo, "Só o B passa no seu perfil, mas ele tem vários pontos de atenção.");
+  arroz.nova_group = 1; arroz.ingredients_text_pt = "Arroz, sal, água, açúcar. Não contém glúten.";   // moderação: atende
   const c = comparar(analisarProduto(trigo, false, GL), analisarProduto(arroz, false, GL), false, GL);
   assert.equal(c.melhor, "b");
   assert.equal(c.motivo, "O outro não serve pro seu perfil.");
   assert.equal(c.diferencas[0], "O outro: tem trigo nos ingredientes");
   assert.ok(c.diferencas.length <= 3);
-  assert.deepEqual(c.perfis, { estado: "ok", motivo: "O escolhido serve pro seu perfil." });
+  assert.deepEqual(c.perfis, { estado: "ok", motivo: "Pelo rótulo, o escolhido passa no seu perfil." });
   const dois = comparar(analisarProduto(trigo, false, GL), analisarProduto(fx("biscoito-recheado"), false, GL), false, GL);
-  assert.equal(dois.melhor, "a");
+  assert.equal(dois.melhor, "nenhum");
   assert.deepEqual(dois.perfis, { estado: "nao", motivo: "Nenhum dos dois serve pro seu perfil." });
 });
 
@@ -300,7 +305,7 @@ test("bebê depois dos perfis: 'serve' só se o veredito final é comprar", () =
   assert.equal(ocr.veredito, "evitar");
   assert.equal(ocr.bebe.serve, false);
   // já reprovado pelo motor (sem perfil mexer): motivo de antes
-  assert.equal(analisarProduto(fx("nescau"), true, GL).bebe.motivo, "Tem item que não é indicado pra idade dele.");
+  assert.equal(analisarProduto(fx("nescau"), true, GL).bebe.motivo, "Tem ponto de atenção no rótulo.");
   // sem bebê, sem chave
   assert.equal("bebe" in analisarProduto(trigo, false, GL), false);
 });

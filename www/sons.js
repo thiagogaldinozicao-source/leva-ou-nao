@@ -5,8 +5,8 @@
    Vibração: Android = navigator.vibrate. iPhone (Safari não tem vibrate): o <input switch> do iOS 18+
    dá um "tic" de vibração quando é acionado, então aciona um escondido. iOS mais antigo: sem vibração. */
 (() => {
-  const ler = (k, padrao) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? padrao : v; } catch (e) { return padrao; } };
-  const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const ler = (k, padrao) => Dados.ler(k) ?? padrao;   // www/dados.js (carrega antes)
+  const gravar = (k, v) => Dados.gravar(k, v);
   const TIPOS = ["mercado", "gota", "duplo", "off"];
   let tipo = TIPOS.includes(ler("som", "mercado")) ? ler("som", "mercado") : "mercado";
   let vibrar = ler("vibrar", true) !== false;

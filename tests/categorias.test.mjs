@@ -7,6 +7,7 @@ import vm from "node:vm";
 
 const raiz = new URL("../", import.meta.url);
 vm.runInThisContext(readFileSync(new URL("www/categorias.js", raiz), "utf8"), { filename: "www/categorias.js" });
+vm.runInThisContext(readFileSync(new URL("www/rotulo.js", raiz), "utf8"), { filename: "www/rotulo.js" });   // qualidade da lista
 const C = globalThis.Categorias;
 
 const racao = (ing, extra = {}) => ({ _categoria: "pet", product_name: "Ração", ingredients_text_pt: ing, ...extra });
