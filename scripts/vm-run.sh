@@ -64,8 +64,8 @@ swapmax=${VM_SWAP_MAX:-6G}
 tailn=${VM_TAIL:-60}
 poll_s=15
 ckid=$(printf '%s:%s' "$(hostname)" "$root" | sha256sum | cut -c1-8)
-dir=/root/repos/$PROJ-$ckid
-vr=$dir/.vm-run
+ctl=/root/repos/$PROJ-$ckid   # controle do runner (root): rc, lease, run.sh, deps.sha
+vr=$ctl/.vm-run
 
 # host: VM_HOST setado usa DIRETO (sem sonda, comportamento antigo). Vazio -> pool via vm-escolhe.sh
 # (score de carga real dos hosts do dono 09-28; --mem 4096 = pico medido do `suite` inteiro em
@@ -77,7 +77,7 @@ if [ -n "${VM_HOST:-}" ]; then
 else
 	escolhe="$HOME/.claude/bin/vm-escolhe.sh"
 	host=''
-	[ -x "$escolhe" ] && host=$("$escolhe" --mem "${VM_MEM_MIN:-4096}" --quente "$dir:2")
+	[ -x "$escolhe" ] && host=$("$escolhe" --mem "${VM_MEM_MIN:-4096}" --quente "$ctl:2")
 	if [ -z "$host" ]; then
 		echo ">> vm-escolhe indisponivel ou sem resposta -- tibiatest (fixo)"
 		host=tibiatest
@@ -85,6 +85,13 @@ else
 		echo ">> host escolhido do pool: $host"
 	fi
 fi
+# E50.13 (adpulse ADR 0123): VM com segredo do render (tibiatest, admix-vps) => o CODIGO de teste (rsync, deps, corpo)
+# roda como vmtest via setpriv (sem root, sem docker do root), espelho em /home/vmtest/repos; o controle (.vm-run)
+# fica do root e o root nunca le/executa de la'. Molde: adpulse scripts/vm-run.sh (VM_UID). VM_UID= desliga.
+vmu=''; case $host in tibiatest | admix-vps) vmu=${VM_UID-vmtest} ;; esac
+dir=$ctl; asu=''
+[ -z "$vmu" ] || { dir=/home/$vmu/repos/$PROJ-$ckid; asu="setpriv --reuid=$vmu --regid=$vmu --init-groups --"; }
+vb=$dir/.vm-run
 SSHK=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 ssh_q() { ssh "${SSHK[@]}" "$host" "$@" </dev/null; }
 
@@ -110,14 +117,15 @@ REMOTO
 fi
 
 if [ "$modo" = stop ]; then
-	ssh "${SSHK[@]}" "$host" bash -s -- "$vr" "$PROJ" "$ckid" <<'REMOTO'
-vr=$1; proj=$2; ckid=$3
+	ssh "${SSHK[@]}" "$host" bash -s -- "$vr" "$PROJ" "$ckid" "$vb" "$vmu" <<'REMOTO'
+vr=$1; proj=$2; ckid=$3; vb=$4; asu=''   # asu montado AQUI: o ssh re-divide os argumentos por espaco
+[ -z "${5:-}" ] || asu="setpriv --reuid=$5 --regid=$5 --init-groups --"
 systemctl stop "vmrun-$proj-$ckid-*.scope" 2>/dev/null
 p=$(cat "$vr/pid" 2>/dev/null)
 if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then kill -TERM -- -"$p" "$p" 2>/dev/null; sleep 2; kill -KILL -- -"$p" "$p" 2>/dev/null; echo ">> runner $p morto"; else echo ">> nenhum runner vivo"; fi
 rm -f "$vr/esperando" /root/locks/prio/"$proj-$ckid".* 2>/dev/null
 [ -f "$vr/rc" ] || echo 130 >"$vr/rc"
-[ -f "$vr/body.sh" ] && bash "$vr/body.sh" __down 2>&1 | tail -3
+[ -f "$vb/body.sh" ] && timeout -k 5 300 $asu bash "$vb/body.sh" __down 2>&1 | tail -3
 REMOTO
 	exit $?
 fi
@@ -218,12 +226,16 @@ fi
 ex=(); for e in "${EXCLUDES[@]}"; do ex+=(--exclude "$e"); done
 inc=(); for i in "${INCLUDES[@]-}"; do [ -n "$i" ] && inc+=(--include "$i"); done
 hf=(); for f in "${HOME_FILES[@]-}"; do [ -n "$f" ] && [ -e "$HOME/$f" ] && hf+=("$f"); done
-ssh_q "mkdir -p '$dir' '$vr' /root/locks/prio /var/tmp/$PROJ && rm -rf '$vr/home' && mkdir -p '$vr/home' &&
-find /root/repos -maxdepth 1 -type d -name '$PROJ-*' ! -name '$PROJ-$ckid' -mtime +21 -exec rm -rf {} + 2>/dev/null; true" \
+# espelho do vmtest novo (1a rodada apos a troca) => deps de novo: o deps.sha do controle e' do espelho antigo
+ssh_q "mkdir -p '$vr' /root/locks/prio /var/tmp/$PROJ && { [ -z '$vmu' ] || $asu test -d '$vb' || rm -f '$vr/deps.sha'; } && $asu rm -rf '$vb/home' && $asu mkdir -p '$vb/home' &&
+find /root/repos -maxdepth 1 -type d -name '$PROJ-*' ! -name '$PROJ-$ckid' -mtime +21 -exec rm -rf {} + 2>/dev/null
+[ -z '$vmu' ] || { find '$ctl' -mindepth 1 -maxdepth 1 ! -name .vm-run -exec rm -rf {} +; rm -rf '$vr/home'
+  $asu find /home/$vmu/repos -maxdepth 1 -type d -name '$PROJ-*' ! -name '$PROJ-$ckid' -mtime +21 -exec rm -rf {} +; } 2>/dev/null; true" \
 	|| { echo "!! sem ssh pra $host"; exit 3; }
-rsync -az --delete --chown=root:root "${inc[@]}" "${ex[@]}" "$root/" "$host:$dir/" || { echo "!! rsync falhou"; exit 3; }
+rsy=(--chown=root:root); [ -z "$vmu" ] || rsy=(--rsync-path="$asu rsync")   # VM_UID: o lado de la' grava como ele
+rsync -az --delete "${rsy[@]}" "${inc[@]}" "${ex[@]}" "$root/" "$host:$dir/" || { echo "!! rsync falhou"; exit 3; }
 if [ ${#hf[@]} -gt 0 ]; then
-	(cd "$HOME" && rsync -a --relative --chown=root:root "${hf[@]}" "$host:$vr/home/") || { echo "!! HOME_FILES nao viajaram"; exit 3; }
+	(cd "$HOME" && rsync -a --relative "${rsy[@]}" "${hf[@]}" "$host:$vb/home/") || { echo "!! HOME_FILES nao viajaram"; exit 3; }
 fi
 homehash=$( (cd "$HOME" && cat "${hf[@]}" 2>/dev/null) </dev/null | sha256sum | cut -c1-16)
 [ -n "$tiers" ] || { echo ">> espelho sincronizado: $host:$dir"; exit 0; }
@@ -240,7 +252,7 @@ viva=$(ssh_q "[ -f '$vr/rc' ] || { l=\$(stat -c %Y '$vr/lease' 2>/dev/null || ec
 # igual devolve o verde na hora. So' o VERDE memoiza (vermelho roda sempre); VM_FORCE=1 ignora.
 memokey=$modo; [ "$modo" = -- ] && memokey=cmd-$(printf '%s\n' "$@" | sha256sum | cut -c1-8)
 prune=''; for e in "${EXCLUDES[@]}"; do prune="$prune -o -name '$e'"; done
-fp=$(ssh_q "cd '$dir' && find . \( -false $prune \) -prune -o -type f -printf '%P %s %T@\n' | LC_ALL=C sort | sha256sum" 2>/dev/null)
+fp=$(ssh_q "cd '$dir' && timeout -k 5 300 $asu find . \( -false $prune \) -prune -o -type f -printf '%P %s %T@\n' | LC_ALL=C sort | sha256sum" 2>/dev/null)
 fp=$(printf '%s\n%s\n%s\n%s\n' "${fp%% *}" "$*" "${quick_changed[*]-}" "$homehash" | sha256sum | cut -c1-16)
 verde=$(ssh_q "[ -f '$vr/green/$memokey' ] && { cat '$vr/green/$memokey'; date -r '$vr/green/$memokey' '+%d/%m %H:%M'; }" 2>/dev/null | tr '\n' ' ')
 if [ "${VM_FORCE:-0}" != 1 ] && [ "${verde%% *}" = "$fp" ]; then
@@ -262,17 +274,18 @@ cat >"$tmp/body.sh" <<EOB
 #!/usr/bin/env bash
 # corpo da rodada, DENTRO do scope de memoria -- escrito por vm-run.sh (runid $runid)
 set -u
+[ -z '$vmu' ] || export HOME=/home/$vmu USER=$vmu LOGNAME=$vmu XDG_RUNTIME_DIR=/run/user/\$(id -u) DOCKER_HOST=unix:///run/user/\$(id -u)/docker.sock
 cd '$dir' || exit 1
 . '$dir/$conf_rel'
-export TMPDIR=/var/tmp/$PROJ CI=1 NG_CLI_ANALYTICS=false PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright VM_CHANGED=$vr/changed.txt VM_HOME=$vr/home
+export TMPDIR=/var/tmp/$PROJ${vmu:+-$vmu} CI=1 NG_CLI_ANALYTICS=false PLAYWRIGHT_BROWSERS_PATH=\$HOME/.cache/ms-playwright VM_CHANGED=$vb/changed.txt VM_HOME=$vb/home
 export NODE_OPTIONS="\${NODE_OPTIONS:---max-old-space-size=${VM_NODE_MB:-4096}}"
 mkdir -p "\$TMPDIR"
 case "\${1:-}" in
 __deps) deps ;;
 __down) declare -F servicos_down >/dev/null && servicos_down ;;
 __cmd) ! declare -F ambiente >/dev/null || ambiente || exit \$?
-   eval "\$(cat '$vr/cmd')" ;;
-*) tl=\$1; eval "set -- \$(cat '$vr/cmd')"   # argumentos do pedido (gate regras,docs) chegam ao tier
+   eval "\$(cat '$vb/cmd')" ;;
+*) tl=\$1; eval "set -- \$(cat '$vb/cmd')"   # argumentos do pedido (gate regras,docs) chegam ao tier
    for t in \$tl; do echo ">> tier \$t\${*:+ \$*}"; tier_\$t "\$@" || exit \$?; done ;;
 esac
 EOB
@@ -303,9 +316,9 @@ if [ '$host' != tibiatest ]; then
   want=\$'[Slice]\nCPUWeight=50\nIOWeight=50\nMemoryMax='"\${mm}"'K\n'
   cur=\$(cat /etc/systemd/system/teste.slice 2>/dev/null || true)
   [ "\$cur" = "\$want" ] || { printf '%s' "\$want" >/etc/systemd/system/teste.slice && systemctl daemon-reload; }
-  scope() { systemd-run --scope -q --unit="vmrun-$PROJ-$ckid-\$\$-\$RANDOM" --slice=teste.slice -p TasksMax=8192 -- nice -n 5 timeout -k 30 $max_s bash '$vr/body.sh' "\$1"; }
+  scope() { systemd-run --scope -q --unit="vmrun-$PROJ-$ckid-\$\$-\$RANDOM" --slice=teste.slice -p TasksMax=8192 -- nice -n 5 timeout -k 30 $max_s $asu bash '$vb/body.sh' "\$1"; }
 else
-  scope() { systemd-run --scope -q --unit="vmrun-$PROJ-$ckid-\$\$-\$RANDOM" -p MemoryHigh=$memhigh -p MemoryMax=$mem -p MemorySwapMax=$swapmax -p TasksMax=8192 -- nice -n 5 timeout -k 30 $max_s bash '$vr/body.sh' "\$1"; }
+  scope() { systemd-run --scope -q --unit="vmrun-$PROJ-$ckid-\$\$-\$RANDOM" -p MemoryHigh=$memhigh -p MemoryMax=$mem -p MemorySwapMax=$swapmax -p TasksMax=8192 -- nice -n 5 timeout -k 30 $max_s $asu bash '$vb/body.sh' "\$1"; }
 fi
 if [ "\$(cat '$vr/deps.sha' 2>/dev/null)" != '$lockhash' ]; then
   echo ">> deps: lockfile novo ou espelho novo -- instalando (uma vez por lockfile)"
@@ -317,12 +330,13 @@ rc=\$?
 [ \$rc -eq 124 ] && echo "!! TIMEOUT: passou do teto VM_RUN_MAX_S=${max_s}s e foi morta"
 [ \$rc -eq 137 ] && echo "!! morta por sinal (estourou MemoryMax=$mem + swap $swapmax, ou vm-run.sh stop)"
 [ \$rc -eq 0 ] && mkdir -p '$vr/green' && cp '$vr/fp' '$vr/green/$memokey'
-rm -rf "/var/tmp/$PROJ"/* 2>/dev/null   # higiene: tmp/pytest da rodada fora; mirror+.venv+node_modules ficam (a esquenta)
+rm -rf "/var/tmp/$PROJ${vmu:+-$vmu}"/* 2>/dev/null   # higiene: tmp/pytest da rodada fora; mirror+.venv+node_modules ficam (a esquenta)
 echo \$rc >'$vr/rc.tmp' && mv '$vr/rc.tmp' '$vr/rc'
 EOR
 
 ssh_q "rm -f '$vr/rc' '$vr/rc.tmp' '$vr/suite.log' '$vr/lease' '$vr/esperando' '$vr/pid'" || { echo "!! nao consegui preparar $vr"; exit 3; }
-rsync -a "$tmp/" "$host:$vr/" || { echo "!! nao consegui escrever o runner na VM"; exit 3; }
+rsync -a --chown=root:root "$tmp/" "$host:$vr/" || { echo "!! nao consegui escrever o runner na VM"; exit 3; }
+[ "$vb" = "$vr" ] || rsync -a --rsync-path="$asu rsync" "$tmp/" "$host:$vb/" || { echo "!! nao consegui escrever o corpo no espelho"; exit 3; }
 # Lancamento com confirmacao: sem o token RUN-<pid>, nada foi destacado -- abortar AQUI e' o que
 # impede o poll de pendurar esperando um rc que nunca vai existir.
 tok=$(ssh_q "setsid bash '$vr/run.sh' >'$vr/suite.log' 2>&1 </dev/null & echo RUN-\$!")
