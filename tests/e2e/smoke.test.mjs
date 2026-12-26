@@ -153,10 +153,10 @@ describe("Leva ou não? no navegador", { concurrency: true }, () => {
     await page.reload({ waitUntil: "load" });
     assert.equal(await page.locator("#baby").isChecked(), true, "modo bebê volta ligado");
     assert.equal(await analisa(page, fx.papinha.code), "Pode levar");
-    assert.match(await textoResult(page), /👶 Serve pro bebê/);
+    assert.match(await textoResult(page), /👶 Passa no modo bebê/);
     await outro(page);
     assert.equal(await analisa(page, fx.nescau.code), "Deixa na prateleira");
-    assert.match(await textoResult(page), /👶 Não indicado pro bebê/);
+    assert.match(await textoResult(page), /👶 Não passa no modo bebê/);
     await fim();
   });
 

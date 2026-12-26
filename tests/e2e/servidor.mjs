@@ -16,7 +16,8 @@ const TIPO = {
 const TEXTO = /^(text\/|application\/(json|manifest\+json|wasm))|svg/;
 
 // falhar(pathname) -> status HTTP pra forçar erro num arquivo (ex.: 1 arquivo do SHELL do sw.js em 500) ou null.
-export async function sobe({ falhar = () => null } = {}) {
+// trocar(pathname, corpo) -> corpo novo (string) pra simular outra versão publicada, ou null.
+export async function sobe({ falhar = () => null, trocar = () => null } = {}) {
   const pedidos = [];
   const srv = createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
@@ -29,6 +30,7 @@ export async function sobe({ falhar = () => null } = {}) {
     if (!arq.startsWith(WWW)) { res.writeHead(403); res.end(); return; }
     let corpo;
     try { corpo = await readFile(arq); } catch { res.writeHead(404, { "content-type": "text/plain" }); res.end("404"); return; }
+    const outro = trocar(rel, corpo); if (outro != null) corpo = Buffer.from(outro);
     const tipo = TIPO[path.extname(arq)] || "application/octet-stream";
     const h = { "content-type": tipo, "cache-control": "max-age=600", "x-content-type-options": "nosniff" };
     if (TEXTO.test(tipo) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) { corpo = gzipSync(corpo); h["content-encoding"] = "gzip"; h.vary = "Accept-Encoding"; }

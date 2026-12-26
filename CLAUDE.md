@@ -19,17 +19,16 @@ Produto sem cadastro → ler ingredientes do rótulo (Android: ML Kit no aparelh
 
 ## Mapa
 - `www/index.html` — casca do app (HTML + CSS + JS de tela; motor e regras foram pra arquivos próprios). `www/lib/` = ZXing wasm (não editar).
-  Faixas (em 2026-10-17, depois do visual liso; mudou? `grep -n '/\* ----------'` antes): tema escuro fixo no app nativo 23 ·
-  CSS 26-294 (tokens claro/escuro 35-66; visor/câmera no topo, cartões e barra de baixo; bloco `sobre` 273-293) · HTML 296-397 (`<dialog id="sobre">` 373-391) ·
-  JS 398-1102: busca própria/bases abertas 414-482 · baseLocal + renderSlot 483-573 · OCR/rótulo (painel + ML Kit/iOS) 574-677 ·
-  scanner (BarcodeDetector nativo; ZXing wasm só sem nativo) 678-828 · tela de resultado (usa `Regras`/`Categorias`/`Troca`) 831-1084 · ⓘ Sobre 1085-1093 · som 1094-1101.
+  Faixas: `grep -n '/\* ----------' www/index.html` (os blocos têm título). Ordem: CSS (tokens, visor, cartões, `sobre`) · HTML (`<dialog id="sobre">` no fim) ·
+  JS: busca · no aparelho + renderSlot · rótulo (painel de conferência, ML Kit/iOS) · scanner · resultado · Sobre · o que tá guardado · som.
+- `www/dados.js` — tudo que fica no localStorage (prefixo `levaounao:`, migração das chaves antigas sem apagar, cache de produto pra offline, limpeza por item) → `globalThis.Dados`; carrega antes de todos.
 - `www/sons.js` — bipe ao ler e clique nos botões, sintetizados (Web Audio) + vibração; escolha no ⓘ → `globalThis.Sons`.
 - `www/regras.js` — motor de regras de ALIMENTO (NOVA, açúcar, adoçante, corante, conservante) → `globalThis.Regras`.
 - `www/categorias.js` — veredito de cosmético/pet/limpeza e informação (sem veredito) de remédio → `globalThis.Categorias`.
 - `www/troca.js` — "🔁 Tem melhor?": categoria do produto (OFF) → URL da busca no OFF (Brasil, mais escaneados) → até 3 trocas com "Pode levar" → `globalThis.Troca`; puro, o fetch e o botão ficam no `index.html` (`trocaBox`).
 - `www/rotulo.js` — parser por regras do texto lido no rótulo (ingredientes, alérgenos, "ALTO EM") → `globalThis.Rotulo`; mesmo arquivo usado pela API (`api/src/index.js`).
 - `www/criterios.html`, `www/privacidade.html`, `www/termos.html` (+ `www/paginas.css`) — páginas públicas estáticas (mesma CSP `<meta>` e tokens do app, sem JS de tela), linkadas do ⓘ Sobre. `privacidade`/`termos` = texto de `docs/POLITICA-DE-PRIVACIDADE.md`/`docs/TERMOS-DE-USO.md` (mudou lá? muda aqui); `criterios` = pesos reais de `regras.js`/`categorias.js` (mudou regra? muda lá).
-- `www/sw.js` — service worker do site: cache-first em `lib/fonts/icons`, rede-primeiro no shell; nunca intercepta Open Food Facts/irmãs nem a API.
+- `www/sw.js` — service worker do site: cache-first em `lib/fonts/icons`, app como CONJUNTO (confere tudo ao abrir; ou entra inteiro ou fica a última versão boa; arquivo novo do app entra na lista `APP`); nunca intercepta Open Food Facts/irmãs nem a API.
 - `www/offline.js` — registra o `sw.js` (só no site, não no app empacotado).
 - `www/_headers` — headers pra host que aplica o arquivo (Cloudflare Pages/Netlify); o GitHub Pages IGNORA: lá só vale a CSP da `<meta>` do `index.html`.
 - `tests/` — `node --test` puro: `regras.test.mjs` roda `www/regras.js` como script clássico via `vm`; `categorias.test.mjs` idem pra `www/categorias.js`; `fixtures/` = produtos reais (JSON) pros casos.
@@ -45,9 +44,11 @@ Produto sem cadastro → ler ingredientes do rótulo (Android: ML Kit no aparelh
 - Uma tela só (single page): escaneia → veredito. Máximo de valor com o mínimo de tela e de texto, pra qualquer pessoa usar sem aprender.
 - Ícone pequeno no lugar de texto; poucos menus; configuração escondida num lugar só.
 - Feature nova que pede tela, aba ou parágrafo novo => cabe num ícone, num toque ou num padrão sensato? não => fica de fora.
-- Produto sem cadastro = 1 toque → foto (descartável) → resultado. Sem passo extra pro usuário.
+- Produto sem cadastro = foto (descartável) → conferir o texto e dizer o que é → resultado (auditoria dez/2026: OCR não vira lista sem alguém conferir).
 
 ## Invariantes (não quebrar)
+- Sem dado não é "bom": fora de `dados: "ok"` nunca sai "Pode levar", "passa no modo bebê" nem perfil ok; comparar nunca indica quem não atende (`tests/auditoria.test.mjs`).
+- Resposta atrasada (busca, OCR, câmera) só vale se `prod[k]` ainda for o mesmo OBJETO / a mesma geração.
 - Nenhuma foto é salva: a foto do rótulo é lida e descartada.
 - Chave de API (IA, OCR, banco) **nunca** no app nem no repo: só no servidor, em segredo do provedor.
 - Dado do Open Food Facts é ODbL: dar crédito, e o que for misturado com a base própria herda a licença.

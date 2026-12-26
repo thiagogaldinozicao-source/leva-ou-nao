@@ -1,7 +1,7 @@
 /* Leva ou não? — motor de regras: funções puras, sem DOM, sem rede.
    Script clássico (sem import/export): carrega antes do script da página, então tudo aqui
    fica global pro index.html. `globalThis.Regras` no fim é a porta pro teste em Node
-   (tests/regras.test.mjs). Mudou regra? Atualize o esperado do teste junto. */
+   (tests/regras.test.mjs). Usa globalThis.Rotulo.qualidade (rotulo.js) na hora de analisar. Mudou regra? Atualize o esperado do teste junto. */
 const nrm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const nomeProd = d => { const n = d.product_name_pt || d.product_name || d.generic_name_pt || "Produto", m = d.brands && d.brands.split(",")[0].trim(); return m && !nrm(n).includes(nrm(m)) ? n + " · " + m : n; };
 function ingredientesDe(raw, limpo){
@@ -9,7 +9,7 @@ function ingredientesDe(raw, limpo){
   const i = t.search(/ingredientes?\s*[:.;]?/);
   if (i < 0) {
     const hits = (t.match(/(acucar|xarope|sucralose|esulfame|aspartame|conservador|corante|aromatizante|aroma|espessante|estabilizante|acidulante|farinha|soro de leite|gordura)/g) || []).length;
-    if (limpo && t.length >= 2) {   /* "mel", "sal", "ovo": 1 ingrediente só também é lista */ const seg = t.split(/(alergicos|contem gluten|nao contem gluten|informacao nutricional|porcao)/)[0]; return { achou: true, texto: seg.trim(), lista: seg.split(/[,;]|\se\s(?=[^,]*$)/).map(x => x.trim()).filter(x => x.length > 1) }; }
+    if (limpo && t.length >= 2) {   /* "mel", "sal", "ovo": 1 ingrediente só também é lista */ const seg = t.split(/(?:alergicos|contem gluten|nao contem gluten|informacao nutricional|porcao|[.;]\s*(?:podem? conter|(?:nao )?contem(?![a-z])|(?:sem|zero) (?:gluten|lactose)))/)[0]; return { achou: true, texto: seg.trim(), lista: seg.split(/[,;]|\se\s(?=[^,]*$)/).map(x => x.trim()).filter(x => x.length > 1) }; }
     if (hits >= 3) return { achou: true, semOrdem: true, texto: t.slice(0, 1500), lista: [] };
   }
   let seg = i >= 0 ? t.slice(i).replace(/^ingredientes?\s*[:.;]?\s*/, "") : t;
@@ -42,6 +42,7 @@ const GL_GRAO = /(?<![a-z])(trigo(?![ -]sarraceno)|centeio|cevada|malte|aveia|es
 const LC_NEG = new RegExp("(?<![a-z])(?:" + NEG + "|(?<![\\d.,])0(?:[.,]0+)? ?% ?(?:de )?)lactose(?![a-z])|lactose[ -]free", "g");
 const LC_SIM = /(?<![a-z])cont[e3]m ?lactose(?![a-z])/;
 const LEITE_NEG = /(?<![a-z])(?:nao cont[e3]m|sem|isent[oa] de|livre de) (?:leite|derivados de leite|lacteos)(?![a-z])/g;
+const LEITE_TRACO = /(?<![a-z])(?:leites?|lacteos?|milk|lactose)(?![a-z])/;
 const LACTEO = /(?<![a-z])(soro de leite|creme de leite|leites?(?![ -]de[ -](?:coco|amendoas?|soja|aveia|arroz|castanhas?|caju|amendoim))(?! vegeta)|lactose|manteiga(?! de (?:cacau|amendoim|karite|castanhas?))|queijos?|requeijao|iogurtes?|leitelho|whey|composto lacteo|solidos (?:lacteos|de leite)|nata|(?<!\b(?:coconut|almond|soy|soya|oat|rice|cashew|hazelnut|peanut|pea|hemp|nut|plant) )milks?|buttermilk|cheeses?|(?<!\b(?:cocoa|cacao|peanut|shea|almond|nut|cashew|coconut) )butter|(?<!\bcoconut )cream(?! of (?:tartar|coconut))|yogh?urts?)(?![a-z])/;
 const ACU_ADD = /(a[cg]ucar|azucar|xarope|jarabe|sacarose|glicose|glucosa|frutose|fructosa|maltodextrina|dextrose|melado|melaco|rapadura|(?<![a-z])mel(?![a-z])|(?<![a-z])(?:sugars?|syrups?|honey|glucose|fructose|maltodextrin|sucrose|molasses)(?![a-z]))/;
 // Negação e tabela não são açúcar adicionado: "não contém açúcar", "sem adição de açúcares", "no added sugar", "sugar free", "açúcares totais 0 g".
@@ -50,6 +51,22 @@ const acucarAdicionado = txt => ACU_ADD.test(nrm(txt).replace(ACU_NEG, " "));
 const NOME_ING = { gluten: "glúten", glutem: "glúten", centeno: "centeio", cebada: "cevada", avena: "aveia", wheat: "trigo", barley: "cevada", rye: "centeio", oat: "aveia", oats: "aveia",
   malt: "malte", spelt: "espelta", milk: "leite", milks: "leite", cheese: "queijo", cheeses: "queijo", butter: "manteiga", cream: "creme", buttermilk: "leitelho",
   yogurt: "iogurte", yoghurt: "iogurte", yogurts: "iogurte", yoghurts: "iogurte", leites: "leite", queijos: "queijo", iogurtes: "iogurte", requeijao: "requeijão", "composto lacteo": "composto lácteo", "solidos lacteos": "sólidos lácteos", "solidos de leite": "sólidos de leite" };
+/* Quanto dá pra confiar no que o app sabe do produto (campo `dados` de todo resultado):
+   "ok" = lista com ingrediente identificável (da base, ou lida do rótulo E conferida pela pessoa);
+   "parcial" = leitura incompleta/não conferida: o que achou de ruim vale, a ausência não prova nada;
+   "nenhuma" = sem lista. Fora do "ok" nunca sai "Pode levar", "passa no modo bebê" nem perfil "ok" por dedução. */
+const qualidadeDe = (texto, op) => globalThis.Rotulo.qualidade(texto, op);
+const soAusencia = x => /^(Sem |Lista curt)/.test(x);
+function seguraIncerto(out, dados){   // antes dos perfis
+  out.dados = dados;
+  if (dados === "ok") return;
+  if (out.veredito === "comprar") out.veredito = "moderacao";
+  out.pontos_bons = out.pontos_bons.filter(x => !soAusencia(x));
+  if (out.veredito === "moderacao") {
+    out.incerto = dados === "nenhuma" || !out._pts;   // a tela mostra "Faltam dados" no lugar de "Com moderação"
+    out.resumo = dados === "nenhuma" ? "Sem a lista de ingredientes não dá pra cravar." : out.incerto ? "Li só uma parte do rótulo. Confere na embalagem." : "Tem ressalvas, e li só uma parte do rótulo.";
+  }
+}
 const estadoPerfil = (estado, motivo) => ({ estado, motivo });
 function perfilGluten(c){
   const lim = c.sem.replace(GL_NEG, " ");
@@ -72,7 +89,8 @@ function perfilLactose(c){
   if (c.al.includes("en:milk") || c.alerg.includes("leite")) return estadoPerfil("nao", "Leite está nos alérgenos");
   const m = lim.match(LACTEO);
   if (m) return estadoPerfil("nao", "Tem " + (NOME_ING[m[1]] || m[1]) + " nos ingredientes");
-  return c.temIng ? estadoPerfil("ok", "Sem leite nos ingredientes") : estadoPerfil("atencao", "Não deu pra confirmar");
+  // deduzido da lista (ninguém declarou): a tela não escreve "Sem lactose", escreve "Sem leite na lista"
+  return c.temIng ? { ...estadoPerfil("ok", LEITE_TRACO.test(c.tracos) ? "Sem leite nos ingredientes, mas pode ter traços" : "Sem leite nos ingredientes"), porLista: true } : estadoPerfil("atencao", "Não deu pra confirmar");
 }
 function perfilAcucar(c){
   const s = c.n.sugars_100g, g = s == null || s === "" || !isFinite(+s) ? null : +s, q = g == null ? "" : g.toFixed(0) + " g em 100 g";
@@ -90,22 +108,30 @@ function aplicarPerfis(out, perfis, d, texto, temIng, add){
   const c = { t, temIng, add, dito: rot.contem || {}, alerg: (rot.alergenos || []).map(nrm), al: tags("allergens_tags"), tr: tags("traces_tags"), lb: tags("labels_tags"),
     tracos: (t.match(TRACOS) || []).join(" "), sem: t.replace(TRACOS, " "), n: d.nutriments || {} };
   out.perfis = lig.map(id => ({ id, ...(id === "gluten" ? perfilGluten(c) : id === "lactose" ? perfilLactose(c) : perfilAcucar(c)) }));
+  // Leitura parcial: "ok" só vale com o selo que veio da base; frase lida pela metade não confirma
+  if (out.dados === "parcial") out.perfis.forEach(p => { if (p.estado === "ok" && !/^Selo/.test(p.motivo)) { p.estado = "atencao"; p.motivo = "Li só uma parte do rótulo: confere na embalagem"; delete p.porLista; } });
   const v0 = out.veredito;
   if (out.perfis.some(p => p.estado === "nao")) out.veredito = "evitar";
   else if (v0 === "comprar" && out.perfis.some(p => p.estado === "atencao")) out.veredito = "moderacao";
+  if (out.veredito === "evitar") out.incerto = false;
   if (out.veredito !== v0) out.resumo = out.veredito === "evitar" ? "Não serve pro seu perfil." : "Pelo rótulo tá bom, mas confira pro seu perfil.";
 }
 
-/* 👶 é calculado DEPOIS dos perfis: "serve" só se o veredito final é comprar (senão sairia "serve" ao lado de "Deixa na prateleira"). v0 = veredito antes dos perfis. */
+/* 👶 é calculado DEPOIS dos perfis: "passa" só se o veredito final é comprar e a lista é confiável. v0 = veredito antes dos perfis.
+   É o critério do app, não liberação médica: o texto manda conferir idade e alergia com o pediatra. */
 function bebeDe(out, v0){
-  const serve = out.veredito === "comprar";
-  return { serve, motivo: serve ? "Sem açúcar adicionado, adoçante ou corante artificial." : out.veredito !== v0 ? (out.veredito === "evitar" ? "Não serve pro seu perfil alimentar." : "Confira o rótulo pro seu perfil alimentar.") : "Tem item que não é indicado pra idade dele." };
+  const serve = out.veredito === "comprar" && out.dados === "ok";
+  if (!serve && out.incerto) return { serve, semDados: true, motivo: "Faltam dados do rótulo pra dizer." };
+  return { serve, motivo: serve ? "A lista não tem açúcar adicionado, adoçante nem corante artificial. Idade e alergia: confirma com o pediatra."
+    : out.veredito !== v0 ? (out.veredito === "evitar" ? "Não serve pro seu perfil alimentar." : "Confira o rótulo pro seu perfil alimentar.") : "Tem ponto de atenção no rótulo." };
 }
 function avaliar(raw, isBaby, limpo, perfis){
   const ing = ingredientesDe(raw, limpo); const t = ing.texto; const full = nrm(raw);
   const vdAdd = full.match(/acucares adicionados[^%]{0,30}?(\d{1,3})\s*%/);
   const soTabela = !ing.achou && !!vdAdd;
   if (!ing.achou && !vdAdd) return { legivel: false, resumo: "Não achei a lista de ingredientes na foto. Tira mais de perto a parte escrita \"Ingredientes\", com luz e sem reflexo." };
+  const dados = soTabela || ing.semOrdem ? "parcial" : qualidadeDe(ing.texto);
+  if (dados === "nenhuma") return { legivel: false, resumo: "Isso não parece uma lista de ingredientes. Procura no rótulo a parte escrita \"Ingredientes\"." };
   const L = ing.lista, top3 = L.slice(0, 3).join(" | ");
   const bons = [], ruins = [], dicas = []; let pts = 0;
   const bad = (p, msg, dica) => { pts += p; ruins.push(msg); if (dica) dicas.push(dica); };
@@ -165,35 +191,67 @@ function avaliar(raw, isBaby, limpo, perfis){
   const resumo = v === "comprar" ? "Rótulo sem pontos de atenção, pode levar." : v === "moderacao" ? "Tem ressalvas. De vez em quando tá ok." : "Tem vários pontos de atenção no rótulo. Melhor deixar na prateleira.";
   const comentario = (dicas.length ? dicas.slice(0, 2).join(" ") : "Nada que chame atenção no rótulo.") + (tipo !== "Produto" ? "" : "");
   const out = { legivel: true, produto: tipo, veredito: v, resumo, comentario, pontos_bons: bons.slice(0, 4), pontos_ruins: ruins.slice(0, 5), ingredientes: (soTabela || ing.semOrdem) ? "" : ing.texto.slice(0, 600), _pts: pts, _n: n };
-  aplicarPerfis(out, perfis, {}, raw, ing.achou, (!soTabela && acucarAdicionado(t)) || (vd != null && vd > 0));
+  seguraIncerto(out, dados);
+  v = out.veredito;
+  aplicarPerfis(out, perfis, {}, raw, dados === "ok", (!soTabela && acucarAdicionado(t)) || (vd != null && vd > 0));
   if (isBaby) out.bebe = bebeDe(out, v);
   return out;
 }
-/* Com perfil ligado, quem falha num perfil ("nao") perde pra quem passa, antes da contagem de pontos. */
+/* Comparar 2. `melhor`:
+     "a" | "b"    = os dois têm dados e ESTE atende (não é "evitar" e passa em todo perfil ligado);
+     "empate"     = os dois atendem e ficaram iguais;
+     "nenhum"     = nenhum atende: sem indicação de compra (`relativo` diz quem tem menos pontos, sem endosso);
+     "incompleto" = falta dado de um deles: não se compara conhecido com desconhecido.
+   Ordem: dados → perfil → veredito → pontos → tamanho da lista. */
+const NOTA_V = { comprar: 2, moderacao: 1, evitar: 0 };
 function comparar(a, b, isBaby, perfis){
-  const lg = x => x && x.legivel !== false;
+  const lg = x => !!x && x.legivel !== false;
   const pf = PERFIS.some(k => perfis && perfis[k]);
-  const tem = (x, e) => pf && !!(x && x.perfis && x.perfis.some(p => p.estado === e)), falha = x => tem(x, "nao");
-  let melhor = "empate", porPerfil = false;
-  if (lg(a) && lg(b) && falha(a) !== falha(b)) { melhor = falha(a) ? "b" : "a"; porPerfil = true; }
-  else if (lg(a) && lg(b)) melhor = a._pts < b._pts ? "a" : b._pts < a._pts ? "b" : (a._n < b._n ? "a" : b._n < a._n ? "b" : "empate");
-  else if (lg(a)) melhor = "a"; else if (lg(b)) melhor = "b";
+  const estados = x => pf && x && x.perfis ? x.perfis.map(p => p.estado) : [];
+  const falha = x => estados(x).includes("nao"), confirma = x => estados(x).every(e => e === "ok");
+  // Leitura parcial que JÁ deu "evitar" conta: o que falta ler só pode piorar.
+  const sabe = x => lg(x) && ((x.dados || "ok") === "ok" || (x.dados === "parcial" && x.veredito === "evitar"));
+  const atende = x => x.veredito !== "evitar" && confirma(x);
+  const ordem = (x, y) => (NOTA_V[y.veredito] - NOTA_V[x.veredito]) || (x._pts - y._pts) || (x._n - y._n);
+  let melhor, motivo, relativo = null, porPerfil = false;
+  if (!sabe(a) || !sabe(b)) {
+    melhor = "incompleto";
+    const f = !sabe(a) && !sabe(b) ? "dos dois" : !sabe(a) ? "do A" : "do B";
+    motivo = "Faltam dados " + f + " pra comparar.";
+  } else {
+    const va = atende(a), vb = atende(b);
+    if (va && vb) { const o = ordem(a, b); melhor = o < 0 ? "a" : o > 0 ? "b" : "empate"; motivo = o ? "Rótulo mais limpo, com menos coisa industrial." : "Os dois ficaram parecidos pelo rótulo."; }
+    else if (va || vb) {
+      const o = va ? b : a;
+      melhor = va ? "a" : "b"; porPerfil = pf && !confirma(o);
+      motivo = !porPerfil ? "O outro tem vários pontos de atenção." : falha(o) ? "O outro não serve pro seu perfil." : "O outro não confirma o seu perfil no rótulo.";
+    } else {
+      melhor = "nenhum";
+      motivo = pf && !confirma(a) && !confirma(b) ? (falha(a) && falha(b) ? "Nenhum dos dois serve pro seu perfil." : "Nenhum dos dois confirma o seu perfil no rótulo.") : "Nenhum dos dois passou.";
+      if (a._pts !== b._pts) relativo = a._pts < b._pts ? "a" : "b";
+    }
+  }
   const w = melhor === "a" ? a : melhor === "b" ? b : null, l = melhor === "a" ? b : melhor === "b" ? a : null;
-  const dif = [];
-  if (porPerfil) l.perfis.filter(p => p.estado === "nao").slice(0, 1).forEach(p => dif.push("O outro: " + p.motivo.charAt(0).toLowerCase() + p.motivo.slice(1)));
-  if (w && l && lg(l)) { l.pontos_ruins.filter(x => !w.pontos_ruins.includes(x)).slice(0, 3).forEach(x => dif.push("O outro: " + x.charAt(0).toLowerCase() + x.slice(1))); }
+  const dif = [], baixa = x => x.charAt(0).toLowerCase() + x.slice(1);
+  if (porPerfil) l.perfis.filter(p => p.estado !== "ok").slice(0, 1).forEach(p => dif.push("O outro: " + baixa(p.motivo)));
+  if (w) l.pontos_ruins.filter(x => !w.pontos_ruins.includes(x)).slice(0, 3).forEach(x => dif.push("O outro: " + baixa(x)));
+  const lado = x => ({ legivel: lg(x), produto: x && x.produto, veredito: x && x.veredito, resumo: x && x.resumo, incerto: !!(x && x.incerto) });
+  const passaBebe = !!(w && w.bebe && w.bebe.serve);
   const res = {
-    a: { legivel: lg(a), produto: a && a.produto, veredito: a && a.veredito, resumo: a && a.resumo },
-    b: { legivel: lg(b), produto: b && b.produto, veredito: b && b.veredito, resumo: b && b.resumo },
-    melhor, motivo: porPerfil ? "O outro não serve pro seu perfil." : w ? "Rótulo mais limpo, com menos coisa industrial." : "Os dois ficaram parecidos pelo rótulo.",
-    comentario: w && w.comentario, diferencas: dif.slice(0, 3),
-    bebe: isBaby ? (w && w.veredito === "comprar" ? "O escolhido serve pro bebê." : "Nenhum dos dois é ideal pro bebê.") : null
+    a: lado(a), b: lado(b), melhor, relativo, motivo,
+    comentario: relativo ? "O " + relativo.toUpperCase() + " tem menos pontos de atenção, mas isso não é indicação de compra." : w ? w.comentario : null,
+    diferencas: dif.slice(0, 3),
+    bebe: !isBaby ? null : passaBebe ? "O escolhido passa no modo bebê. Idade e alergia: confirma com o pediatra."
+      : melhor === "incompleto" ? "Faltam dados do rótulo pra dizer." : melhor === "empate" && a.bebe && a.bebe.serve && b.bebe && b.bebe.serve ? "Os dois passam no modo bebê. Idade e alergia: confirma com o pediatra." : "Nenhum dos dois passa no modo bebê."
   };
+  if (isBaby) res.bebeEstado = passaBebe || /^Os dois/.test(res.bebe) ? "ok" : melhor === "incompleto" ? "atencao" : "nao";
   if (pf) {
-    const nenhum = estadoPerfil("nao", "Nenhum dos dois serve pro seu perfil.");
-    res.perfis = w ? (falha(w) ? (lg(l) ? nenhum : estadoPerfil("nao", "O escolhido não serve pro seu perfil."))
-        : tem(w, "atencao") ? estadoPerfil("atencao", "Confira o rótulo do escolhido pro seu perfil.") : estadoPerfil("ok", "O escolhido serve pro seu perfil."))
-      : !lg(a) ? null : falha(a) ? nenhum : tem(a, "atencao") || tem(b, "atencao") ? estadoPerfil("atencao", "Confira o rótulo dos dois pro seu perfil.") : estadoPerfil("ok", "Os dois servem pro seu perfil.");
+    res.perfis = melhor === "incompleto" ? estadoPerfil("atencao", "Faltam dados pra conferir o seu perfil.")
+      : w ? estadoPerfil("ok", "Pelo rótulo, o escolhido passa no seu perfil.")
+      : melhor === "empate" ? estadoPerfil("ok", "Pelo rótulo, os dois passam no seu perfil.")
+      : falha(a) && falha(b) ? estadoPerfil("nao", "Nenhum dos dois serve pro seu perfil.")
+      : confirma(a) || confirma(b) ? estadoPerfil("atencao", "Só o " + (confirma(a) ? "A" : "B") + " passa no seu perfil, mas ele tem vários pontos de atenção.")
+      : estadoPerfil("atencao", "Nenhum dos dois confirma o seu perfil no rótulo.");
   }
   return res;
 }
@@ -242,8 +300,9 @@ function analisarProduto(d, isBaby, perfis){
   const ing = d.ingredients_text_pt || d.ingredients_text || "";
   const extras = (d.additives_tags || []).map(t => ENUM[t.replace(/^en:/, "")]).filter(Boolean);
   const texto = (ing + (extras.length ? ", " + extras.join(", ") : "")).trim();
+  const dados = ing ? qualidadeDe(ing, { lido: !!d._lido, conferido: !!d._conferido }) : "nenhuma";
   let r;
-  if (ing) r = avaliar(texto, isBaby, true);
+  if (dados !== "nenhuma") r = avaliar(texto, isBaby, true);
   if (!r || r.legivel === false) r = { legivel: true, veredito: "moderacao", pontos_bons: [], pontos_ruins: ["A base não tem a lista de ingredientes desse produto"], comentario: "", _pts: 1, _n: 0, ingredientes: "" };
   const bons = r.pontos_bons || [], ruins = r.pontos_ruins || [];
   let pts = r._pts || 0;
@@ -255,8 +314,8 @@ function analisarProduto(d, isBaby, perfis){
   const acu = n.sugars_100g, sal = n.salt_100g;
   // mesma régua do perfil: "sem açúcar" não conta. Texto inteiro do OFF (já é a lista): ingredientesDe corta antes
   // de "ingrediente" e em 700 chars, e o açúcar sumia
-  const addIng = !!ing && acucarAdicionado(ing);
-  const acucarAdd = !ing || addIng;
+  const temLista = dados !== "nenhuma", addIng = temLista && acucarAdicionado(ing);
+  const acucarAdd = !temLista || addIng;
   // Lupa (Anvisa) no lugar da linha antiga do mesmo nutriente: 1 ponto cada, sem contar 2x. Sem lupa, "Muito açúcar"/"Muito sal" seguem valendo.
   // A gordura saturada só fala pela lupa (era um limite próprio de 5 g, sem ponto): 6 g/100 g sólido, 3 g/100 ml líquido.
   const lupa = lupaDe(d, ing), temLupa = id => lupa.some(x => x.id === id);
@@ -271,9 +330,11 @@ function analisarProduto(d, isBaby, perfis){
   if (r.comentario && r.comentario !== "Nada que chame atenção no rótulo.") coment.push(r.comentario);
   const resumo = v === "comprar" ? "Pode levar tranquilo." : v === "moderacao" ? "Tem ressalvas. De vez em quando tá ok." : "Tem vários pontos de atenção no rótulo. Melhor deixar na prateleira.";
   const out = { legivel: true, produto: nomeProd(d), imagem: d.image_front_small_url || "", veredito: v, resumo,
-    comentario: coment.slice(0, 2).join(" ") || (ing ? "Rótulo sem nada que chame atenção." : ""), pontos_bons: bons.slice(0, 4), pontos_ruins: [...new Set(ruins)].slice(0, 6),
+    comentario: coment.slice(0, 2).join(" ") || (dados === "ok" ? "Rótulo sem nada que chame atenção." : ""), pontos_bons: bons.slice(0, 4), pontos_ruins: [...new Set(ruins)].slice(0, 6),
     ingredientes: ing.slice(0, 700), lupa: lupa.map(x => x.id), _pts: pts, _n: r._n || 0 };
-  aplicarPerfis(out, perfis, d, ing, !!ing, addIng);
+  seguraIncerto(out, dados);
+  v = out.veredito;
+  aplicarPerfis(out, perfis, d, ing, dados === "ok", addIng);
   if (isBaby) out.bebe = bebeDe(out, v);
   return out;
 }
